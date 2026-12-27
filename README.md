@@ -12,8 +12,8 @@ Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playbac
 
 | Package | Direct Download | Notes |
 | --- | --- | --- |
-| Standalone Component | [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component) | Install into existing foobar2000 2.x (x64) |
-| Portable Bundle | [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip) | Pre-configured x64 portable package, extract and run |
+| Standalone Component | [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component) | Works with any official English or localized foobar2000 2.x (x64) |
+| Portable Bundle | [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip) | Pre-configured x64 portable foobar2000 v2.24.5 (CN host menus, auto EN/CN Nora UI) |
 | All Release Files | [Release v0.2.0](https://github.com/ShixSun/foobar2000-nora/releases/tag/v0.2.0) | Includes preview executable, checksums, and third-party notices |
 
 ## Screenshots
@@ -48,16 +48,19 @@ Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playbac
 
 ## Installation
 
-### Option 1 Standalone Component
+### Option 1 Standalone Component (Recommended for Existing foobar2000)
 
 1. Download [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component).
-2. In foobar2000, open `Preferences > Components`, click `Install...`, load the package, and restart.
-3. Open a standalone window from `View > Nora`, or add the `Nora` panel inside the Columns UI / Default UI layout editor.
-4. Configure appearance, language, start view, lyric visibility and font sizes, translations, spectrum, waveform, reduced motion, and VU reference level under `Preferences > Display > Nora`.
+2. In foobar2000, open `Preferences > Components`, click `Install...`, select the downloaded file, click `Apply`, and confirm restart.
+3. Open Nora in any of these ways
+   - **Quick window** Select `View > Nora` from the main menu without changing your current layout.
+   - **Default UI** Enable `View > Layout > Enable layout editing mode`, right-click a container, choose `Replace UI Element...`, and pick `Nora`.
+   - **Columns UI** Open `Preferences > Display > Columns UI > Layout` and insert `Panels > Nora`.
+4. The UI language follows Windows automatically (English/Chinese) and can be switched anytime alongside theme, start view, lyric font sizes, spectrum, waveform, and VU reference level under `Preferences > Display > Nora`.
 
 ### Option 2 Portable Bundle
 
-Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip), extract it to any writable directory, and launch `foobar2000.exe` for a pre-configured seamless Columns UI layout with 4-source ESLyric searchers and minimize-to-tray on close.
+Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip), extract it to any writable folder, and launch `foobar2000.exe`. It comes pre-configured with a seamless zero-chrome Columns UI layout, 4-source ESLyric searchers, and minimize-to-tray on close (right-click the tray icon to exit). Press `T` anytime to switch between Light and Dark themes. The bundled foobar2000 v2.24.5 host menus are Chinese-localized while Nora's panel UI follows your OS language automatically.
 
 ## Key Interactions
 

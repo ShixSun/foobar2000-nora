@@ -48,16 +48,19 @@ Nora for foobar2000（面板简称 `Nora`）是一款面向 foobar2000 2.x (x64)
 
 ## 安装与使用
 
-### 方式一 安装独立组件包
+### 方式一 安装独立组件包（推荐已有 foobar2000 用户）
 
 1. 点击下载 [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component)。
-2. 在 foobar2000 中打开 `Preferences > Components`，选择 `Install...` 并载入组件包，确认重启。
-3. 可通过菜单 `View > Nora` 打开独立窗口，或在 Columns UI / Default UI 布局编辑器中添加 `Nora` 面板。
-4. 外观模式、启动视图、歌词显示与字号、双语译文、频谱、波形进度、动态效果和 VU 参考电平均可在 `Preferences > Display > Nora` 中调整并实时生效。
+2. 在 foobar2000 中打开 `Preferences > Components`（参数选项 > 组件），选择 `Install...` 载入组件包，点击 `Apply` 确认重启。
+3. 任选以下方式打开 Nora
+   - **独立窗口试用** 菜单栏点击 `View > Nora`（视图 > Nora），无需改动原有布局。
+   - **Default UI** 开启 `View > Layout > Enable layout editing mode`，右键面板区域选择 `Replace UI Element...` 并选 `Nora`。
+   - **Columns UI** 打开 `Preferences > Display > Columns UI > Layout`，插入 `Panels > Nora`。
+4. 外观模式、中英文语言（默认跟随系统）、启动视图、歌词显示与字号、双语译文、频谱、波形进度、动态效果和 VU 参考电平均可在 `Preferences > Display > Nora` 中调整并实时生效。
 
 ### 方式二 使用便携整合包
 
-点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip)，解压到任意可写目录后直接双击 `foobar2000.exe` 即可使用，默认采用无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索以及点击关闭最小化至系统托盘。
+点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip)，解压到任意可写目录后直接双击 `foobar2000.exe` 即可使用。内置 foobar2000 v2.24.5 汉化版、无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索及点击关闭最小化至系统托盘（右键托盘图标退出），默认浅色启动，按 `T` 即可一键切换深浅外观。
 
 ## 常用交互
 

@@ -105,6 +105,7 @@ def flags(debug: bool = False) -> list[str]:
         "/D_WIN32_WINNT=0x0A00",
         "/DWINVER=0x0A00",
         "/D_CRT_SECURE_NO_WARNINGS",
+        "/D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR",
         "/I" + str(SDK),
         "/I" + str(SDK / "foobar2000"),
         "/I" + str(ROOT),
