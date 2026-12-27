@@ -1,0 +1,18 @@
+name: Bug Report
+description: Report a bug or rendering issue in Nora for foobar2000
+labels: ["bug"]
+body:
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: Windows 11 x64, foobar2000 2.24.5 x64, Columns UI / Default UI
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      placeholder: Describe what happened and how to reproduce it. Screenshots help.
+    validations:
+      required: true
