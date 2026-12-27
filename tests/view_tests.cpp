@@ -373,6 +373,7 @@ int main() {
             "the track page plays the row from the album selected in the gallery");
     }
 
+    {
     NativeView view(make_preview_host());
     HWND hwnd = view.create(nullptr, {40.f, 40.f, 1440.f, 900.f}, false);
     check(hwnd != nullptr, "create top-level NativeView window");
@@ -1905,6 +1906,7 @@ int main() {
     }
 
     view.destroy();
+    }
     {
         NativeView animated(make_preview_host());
         animated.host().load_settings(animated.state());

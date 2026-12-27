@@ -6,7 +6,7 @@ Nora for foobar2000（面板简称 `Nora`）是一款面向 foobar2000 2.x (x64)
 
 播放列表、专辑流、专辑墙、曲目明细、歌词展示、底部波形控制台、实时对数频谱与双声道 VU 表均由原生代码直接绘制，音频分析与播放队列直接对接 foobar2000 SDK。
 
-![专辑流自适应取色](docs/images/coverflow-pulse.jpg)
+![Nora for foobar2000 专辑流](docs/images/coverflow-main.jpg)
 
 ## 快速下载
 
@@ -18,11 +18,11 @@ Nora for foobar2000（面板简称 `Nora`）是一款面向 foobar2000 2.x (x64)
 
 ## 实机截图
 
-| 专辑流（收起侧栏） | 专辑流（展开歌单） |
+| 专辑墙 | 曲目明细 |
 | --- | --- |
-| ![专辑流收起侧栏](docs/images/coverflow-river.jpg) | ![专辑流展开歌单](docs/images/coverflow-classic.jpg) |
-| 专辑墙（自适应氛围光晕） | 浅色沉浸歌词 |
-| ![专辑墙氛围光晕](docs/images/album-wall-synthwave.jpg) | ![浅色沉浸歌词](docs/images/stage-lyrics-light.jpg) |
+| ![专辑墙](docs/images/album-wall-main.jpg) | ![曲目明细](docs/images/track-detail-main.jpg) |
+| 自适应取色专辑流 | 浅色沉浸歌词 |
+| ![自适应取色专辑流](docs/images/coverflow-pulse.jpg) | ![浅色沉浸歌词](docs/images/stage-lyrics-light.jpg) |
 
 ## 核心特性
 

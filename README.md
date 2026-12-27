@@ -6,7 +6,7 @@ Nora for foobar2000 (panel name `Nora`) is a native C++20 UI component for fooba
 
 Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playback dock, logarithmic spectrum analyzer, and dual-channel VU meters are all rendered natively and wired directly into the foobar2000 SDK.
 
-![CoverFlow Adaptive Palette](docs/images/coverflow-pulse.jpg)
+![Nora for foobar2000 CoverFlow](docs/images/coverflow-main.jpg)
 
 ## Download
 
@@ -18,11 +18,11 @@ Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playbac
 
 ## Screenshots
 
-| CoverFlow (Compact Sidebar) | CoverFlow (Expanded Library) |
+| Album Wall | Track Details |
 | --- | --- |
-| ![CoverFlow Compact Sidebar](docs/images/coverflow-river.jpg) | ![CoverFlow Expanded Library](docs/images/coverflow-classic.jpg) |
-| Album Wall (Adaptive Glow) | Stage Lyrics (Light Theme) |
-| ![Album Wall Adaptive Glow](docs/images/album-wall-synthwave.jpg) | ![Stage Lyrics Light Theme](docs/images/stage-lyrics-light.jpg) |
+| ![Album Wall](docs/images/album-wall-main.jpg) | ![Track Details](docs/images/track-detail-main.jpg) |
+| Adaptive Palette CoverFlow | Stage Lyrics (Light Theme) |
+| ![Adaptive Palette CoverFlow](docs/images/coverflow-pulse.jpg) | ![Stage Lyrics Light Theme](docs/images/stage-lyrics-light.jpg) |
 
 ## Highlights
 
