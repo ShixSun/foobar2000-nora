@@ -21,8 +21,8 @@ Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playbac
 | Album Wall | Track Details |
 | --- | --- |
 | ![Album Wall](docs/images/album-wall-main.jpg) | ![Track Details](docs/images/track-detail-main.jpg) |
-| Adaptive Palette CoverFlow | Stage Lyrics (Light Theme) |
-| ![Adaptive Palette CoverFlow](docs/images/coverflow-pulse.jpg) | ![Stage Lyrics Light Theme](docs/images/stage-lyrics-light.jpg) |
+
+![Stage Lyrics](docs/images/stage-lyrics-main.jpg)
 
 ## Highlights
 

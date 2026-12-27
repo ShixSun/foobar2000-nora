@@ -21,8 +21,8 @@ Nora for foobar2000（面板简称 `Nora`）是一款面向 foobar2000 2.x (x64)
 | 专辑墙 | 曲目明细 |
 | --- | --- |
 | ![专辑墙](docs/images/album-wall-main.jpg) | ![曲目明细](docs/images/track-detail-main.jpg) |
-| 自适应取色专辑流 | 浅色沉浸歌词 |
-| ![自适应取色专辑流](docs/images/coverflow-pulse.jpg) | ![浅色沉浸歌词](docs/images/stage-lyrics-light.jpg) |
+
+![沉浸歌词](docs/images/stage-lyrics-main.jpg)
 
 ## 核心特性
 
