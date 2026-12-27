@@ -1,84 +1,97 @@
+<div align="center">
+
 # Nora for foobar2000
+
+Native C++20 Direct2D / D3D11 UI component for foobar2000 2.x (x64)
 
 English | [简体中文](README.zh-CN.md)
 
-Nora for foobar2000 (panel name `Nora`) is a native C++20 UI component for foobar2000 2.x (x64), rendered with Direct3D 11, DXGI, Direct2D 1.1, and DirectWrite. It supports both Columns UI panels and Default UI elements.
+[![Release](https://img.shields.io/github/v/release/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/ShixSun/foobar2000-nora/release.yml?branch=main&style=flat-square&label=build&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/actions)
+[![foobar2000](https://img.shields.io/badge/foobar2000-2.x%20x64-27272a?style=flat-square&labelColor=18181b)](https://www.foobar2000.org/)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#requirements)
+[![License](https://img.shields.io/github/license/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playback dock, logarithmic spectrum analyzer, and dual-channel VU meters are all rendered natively and wired directly into the foobar2000 SDK.
+[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component)
+[![Download Portable ZIP](https://img.shields.io/badge/Download-Portable%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip)
 
-![Nora for foobar2000 CoverFlow](docs/images/coverflow-main.jpg)
+<br>
 
-## Download
+<img src="docs/images/coverflow-main.jpg" alt="Nora for foobar2000 CoverFlow" width="100%">
 
-| Package | Direct Download | Notes |
-| --- | --- | --- |
-| Standalone Component | [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component) | Works with any official English or localized foobar2000 2.x (x64) |
-| Portable Bundle | [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip) | Pre-configured x64 portable package, extract and run |
-| All Release Files | [Release v0.2.0](https://github.com/ShixSun/foobar2000-nora/releases/tag/v0.2.0) | Includes preview executable, checksums, and third-party notices |
+</div>
 
-## Screenshots
+## Visual Showcase
 
 ### Album Wall
 
-![Album Wall](docs/images/album-wall-main.jpg)
+Native cover aspect ratios, quick play, press-and-drag live album reordering with undo and lock protection, plus instant jump pills for large libraries.
+
+<img src="docs/images/album-wall-main.jpg" alt="Album Wall" width="100%">
 
 ### Track Details
 
-![Track Details](docs/images/track-detail-main.jpg)
+Multi-disc grouping, lossless audio specs and bitrates, `Ctrl`/`Shift` multi-select, drag reordering and cross-playlist drop, batch Simplified/Traditional Chinese tag conversion, and first-level native foobar2000 context menus.
 
-### Stage Lyrics
+<img src="docs/images/track-detail-main.jpg" alt="Track Details" width="100%">
 
-![Stage Lyrics](docs/images/stage-lyrics-main.jpg)
+### Stage Lyrics & Audio Meters
 
-## Highlights
+Synced and bilingual lyrics with wheel browsing, built-in HTTPS lookup and `foo_uie_eslyric` integration, paired with a persistent waveform dock, 20 Hz to 20 kHz logarithmic spectrum, and dual-channel RMS VU meters.
 
-- **Borderless Ambient Canvas & Adaptive Palette** Ships with Light (Silver Fog) and Dark (Graphite Silver) themes, English/Chinese UI, and automatic synchronization with foobar2000 and Columns UI dark mode, tinted smoothly by the playing album cover.
-- **CoverFlow & Album Wall** CoverFlow features 3D perspective browsing, wheel/drag flipping, and vinyl preview; Album Wall preserves native aspect ratios and supports quick play plus **press-and-drag live reordering** of playlist albums with undo and lock protection.
-- **Global Search & Quick Filters** Press `Ctrl+F` or click the sidebar search icon to search playlists, albums, and tracks with `All`, `Hi-Res`, and `Recent` filter tabs. Empty playlists expose direct `Add Folder` and `Add Files` actions.
-- **Fluid Transitions & Large Libraries** Cross-fade and motion transitions across CoverFlow, Album Wall, track details, stage lyrics, and overlays, plus automatic letter/year jump pills when scrolling large album walls.
-- **Track Details & Native Menu Integration** Multi-disc grouping, audio spec badges, Ctrl/Shift multi-selection, drag reordering and cross-playlist drop, batch Simplified/Traditional Chinese tag conversion, and first-level native foobar2000 context commands.
-- **Stage Lyrics & Multi-Source Online Lookup** Sidebar and full-stage lyrics with bilingual translations, syllable highlighting, temporary wheel scrolling, built-in WinHTTP lookup (NetEase, QQ Music, Kugou, LRCLIB), and seamless `foo_uie_eslyric` integration.
-- **Floating Console & Audio Visualization** Persistent waveform scrub bar with hover time preview, queue and volume popovers, 20 Hz to 20 kHz logarithmic spectrum bars, and dual-channel RMS VU meters.
+<img src="docs/images/stage-lyrics-main.jpg" alt="Stage Lyrics" width="100%">
+
+## Capabilities
+
+| Area | Details |
+| --- | --- |
+| Rendering | Native C++20 with Direct3D 11, DXGI, Direct2D 1.1, DirectWrite, WIC, and static libwebp |
+| UI Hosts | Columns UI panel, Default UI element, and standalone window (`View > Nora`) |
+| Appearance | Light (Silver Fog) and Dark (Graphite Silver) themes, cover-adaptive ambient palette, foobar2000 / Columns UI dark mode sync |
+| Language | English and Chinese UI (follows Windows automatically, switchable in `Preferences > Display > Nora`) |
+| Search & Filters | Global search (`Ctrl+F` / `Ctrl+K`) with `All`, `Hi-Res`, and `Recent` filter tabs |
+| Online Lyrics | Local `.lrc`, embedded lyrics, built-in HTTPS lookup (`music.163.com`, `y.qq.com`, `lyrics.kugou.com`, `lrclib.net`), and `foo_uie_eslyric` search dialog sync |
+
+## Download & Install
+
+| Package | Direct Download | Target |
+| --- | --- | --- |
+| Standalone Component | [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component) | Existing foobar2000 2.x (x64) |
+| Portable Bundle | [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip) | Extract and run |
+| All Release Files | [Release v0.2.0](https://github.com/ShixSun/foobar2000-nora/releases/tag/v0.2.0) | Preview executable, SHA-256 manifest, third-party notices |
+
+### Standalone Component
+
+1. Download [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component).
+2. In foobar2000, open `Preferences > Components > Install...`, pick the file, click `Apply`, and restart.
+3. Open Nora via `View > Nora` (standalone window), `View > Layout > Enable layout editing mode` (Default UI), or `Preferences > Display > Columns UI > Layout` (Columns UI).
+4. Adjust appearance, language, start view, lyric sizes, spectrum, waveform, and VU reference level under `Preferences > Display > Nora`.
+
+### Portable Bundle
+
+Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip), extract to any writable folder, and launch `foobar2000.exe` for a pre-configured zero-chrome Columns UI layout with 4-source ESLyric searchers and minimize-to-tray on close (right-click tray icon to exit). Press `T` anytime to toggle Light and Dark themes.
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `T` | Toggle Light / Dark appearance |
+| `Ctrl+F` / `Ctrl+K` | Global search (`All`, `Hi-Res`, `Recent`) |
+| `Ctrl+L` | Jump to currently playing playlist |
+| `Ctrl+M` | Toggle mini mode |
+| `F11` / `Alt+Enter` | Toggle fullscreen (or track properties when track focused) |
+| `Ctrl+N` / `F2` / `F5` | New playlist / Rename playlist / Refresh artwork |
+| `Shift+Enter` | Add selected track to queue |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo playlist edits |
+| `Backspace` / `Alt+Left` / `Esc` | Return to previous view |
+| `Shift + Right-Click` / `Ctrl+Shift+F10` | Open full native foobar2000 context menu |
 
 ## Requirements
 
 - Windows 10 or Windows 11 (x64)
 - foobar2000 2.0 or newer (x64)
-- Dynamically linked with `/MD`, reusing the VC++ runtime bundled with foobar2000 2.x x64 (install the latest Microsoft Visual C++ 2015–2022 Redistributable x64 if missing on stripped Windows builds)
-
-## Installation
-
-### Option 1 Standalone Component (Recommended for Existing foobar2000)
-
-1. Download [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component).
-2. In foobar2000, open `Preferences > Components`, click `Install...`, select the downloaded file, click `Apply`, and confirm restart.
-3. Open Nora in any of these ways
-   - **Quick window** Select `View > Nora` from the main menu without changing your current layout.
-   - **Default UI** Enable `View > Layout > Enable layout editing mode`, right-click a container, choose `Replace UI Element...`, and pick `Nora`.
-   - **Columns UI** Open `Preferences > Display > Columns UI > Layout` and insert `Panels > Nora`.
-4. The UI language follows Windows automatically (English/Chinese) and can be switched anytime alongside theme, start view, lyric font sizes, spectrum, waveform, and VU reference level under `Preferences > Display > Nora`.
-
-### Option 2 Portable Bundle
-
-Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip), extract it to any writable folder, and launch `foobar2000.exe`. It comes pre-configured with a seamless zero-chrome Columns UI layout, 4-source ESLyric searchers, and minimize-to-tray on close (right-click the tray icon to exit). Press `T` anytime to switch between Light and Dark themes.
-
-## Key Interactions
-
-- **Playlists & Search** Click to browse, double-click to play from track 1, drag items to reorder, right-click for New (`Ctrl+N`), Rename (`F2`), Refresh Artwork (`F5`), and sort; press `Ctrl+F` or `Ctrl+K` for quick search, `Ctrl+L` to jump to the playing playlist, and click the bottom-left gear icon to open Preferences.
-- **Theme & Window** Press `T` to toggle Light/Dark appearance, `Ctrl+M` for mini mode, and `F11` or `Alt+Enter` for fullscreen.
-- **Album Browsing** Switch between CoverFlow and Album Wall in the top-right; press and drag Album Wall cards to reorder albums; type directly to jump by title or artist; click a cover to open tracks and press `Backspace`, `Alt+Left`, `Esc`, or Mouse Back to return.
-- **Track Details** Click to select, double-click or press `Enter` to play, `Ctrl`/`Shift` multi-select, `Ctrl+A` select all, `Delete` remove, `Ctrl+Z` undo, `Ctrl+Y` redo, `Alt+Enter` properties, `Ctrl+C` copy selection, and drag to reorder or drop onto sidebar playlists.
-- **Queue & Dock** Right-click tracks for Play Next or Add to Queue (`Shift+Enter`); click or drag the waveform to seek; click the bottom-left spinning cover to locate the playing album, or the bottom-right locate button to jump across playlists.
-- **Native Context Menu** Common foobar2000 native commands appear directly at top level; hold `Shift` while right-clicking or press `Ctrl+Shift+F10` for the full native menu.
-
-## Online Lyrics & ESLyric
-
-When local `.lrc` files, embedded lyrics, and profile cache have no match, Nora fetches synced lyrics automatically.
-
-- **Built-in Lookup** Queries `music.163.com`, `y.qq.com`, `lyrics.kugou.com`, and `lrclib.net` over HTTPS via WinHTTP, merging original and translated lines when available while filtering out mismatched live/instrumental/DJ variants.
-- **ESLyric Integration** With x64 `foo_uie_eslyric` installed, right-click the lyric area (or click Search Lyrics when empty) to open ESLyric's search dialog and sync your selection back to Nora automatically. ESLyric is not bundled in the standalone component package.
-- **Offline Mode** Local `.lrc`, embedded tags, and manual lyric import work without network access or ESLyric.
+- Reuses the VC++ runtime bundled with foobar2000 2.x x64 (install Microsoft Visual C++ 2015–2022 Redistributable x64 if missing on stripped systems)
 
 ## License
 
-Source code in this repository is licensed under the [MIT License](LICENSE). Release packages include `third-party-notices.txt` covering the foobar2000 SDK, PFC, Columns UI SDK, and libwebp.
+Licensed under the [MIT License](LICENSE). Release packages include `third-party-notices.txt` covering the foobar2000 SDK, PFC, Columns UI SDK, and libwebp.
