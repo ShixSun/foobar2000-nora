@@ -60,7 +60,7 @@ Nora for foobar2000（面板简称 `Nora`）是一款面向 foobar2000 2.x (x64)
 
 ### 方式二 使用便携整合包
 
-点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip)，解压到任意可写目录后直接双击 `foobar2000.exe` 即可使用。内置 foobar2000 v2.24.5 汉化版、无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索及点击关闭最小化至系统托盘（右键托盘图标退出），默认浅色启动，按 `T` 即可一键切换深浅外观。
+点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip)，解压到任意可写目录后直接双击 `foobar2000.exe` 即可使用。默认预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索及点击关闭最小化至系统托盘（右键托盘图标退出），按 `T` 即可一键切换深浅外观。
 
 ## 常用交互
 

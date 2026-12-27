@@ -13,7 +13,7 @@ Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playbac
 | Package | Direct Download | Notes |
 | --- | --- | --- |
 | Standalone Component | [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component) | Works with any official English or localized foobar2000 2.x (x64) |
-| Portable Bundle | [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip) | Pre-configured x64 portable foobar2000 v2.24.5 (CN host menus, auto EN/CN Nora UI) |
+| Portable Bundle | [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip) | Pre-configured x64 portable package, extract and run |
 | All Release Files | [Release v0.2.0](https://github.com/ShixSun/foobar2000-nora/releases/tag/v0.2.0) | Includes preview executable, checksums, and third-party notices |
 
 ## Screenshots
@@ -60,7 +60,7 @@ Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playbac
 
 ### Option 2 Portable Bundle
 
-Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip), extract it to any writable folder, and launch `foobar2000.exe`. It comes pre-configured with a seamless zero-chrome Columns UI layout, 4-source ESLyric searchers, and minimize-to-tray on close (right-click the tray icon to exit). Press `T` anytime to switch between Light and Dark themes. The bundled foobar2000 v2.24.5 host menus are Chinese-localized while Nora's panel UI follows your OS language automatically.
+Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip), extract it to any writable folder, and launch `foobar2000.exe`. It comes pre-configured with a seamless zero-chrome Columns UI layout, 4-source ESLyric searchers, and minimize-to-tray on close (right-click the tray icon to exit). Press `T` anytime to switch between Light and Dark themes.
 
 ## Key Interactions
 
