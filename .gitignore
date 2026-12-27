@@ -1,0 +1,13 @@
+.deps/
+.runtime/
+build/
+dist/
+previews/
+fixtures/
+**/__pycache__/
+*.pyc
+*.pyo
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db

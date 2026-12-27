@@ -1,0 +1,20 @@
+{
+  "7zr": {
+    "url": "https://www.7-zip.org/a/7zr.exe",
+    "sha256": "256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282"
+  },
+  "foobar-sdk": {
+    "url": "https://www.foobar2000.org/downloads/SDK-2026-10-01.7z",
+    "sha256": "d4c55077336fae81bf8df0259b5b2748fa45ea84132c656ead93eb123cbcdc26"
+  },
+  "columns-sdk": {
+    "url": "https://yuo.be/_assets/DlSzYITl/columns_ui-sdk-8.0.0.7z",
+    "sha256": "aeae817c07d170568dd646ddfabb3b0e9d2fd72e407489cb269d32599909462f"
+  },
+  "libwebp": {
+    "version": "1.6.0",
+    "url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+    "sha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564",
+    "linkage": "static decoder"
+  }
+}

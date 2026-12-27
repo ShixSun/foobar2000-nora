@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.wav binary
+*.flac binary
+*.zip binary
+*.fb2k-component binary
+*.dll binary
+*.exe binary
+*.pdb binary
