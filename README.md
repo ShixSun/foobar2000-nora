@@ -18,9 +18,15 @@ Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playbac
 
 ## Screenshots
 
-| Album Wall | Track Details |
-| --- | --- |
-| ![Album Wall](docs/images/album-wall-main.jpg) | ![Track Details](docs/images/track-detail-main.jpg) |
+### Album Wall
+
+![Album Wall](docs/images/album-wall-main.jpg)
+
+### Track Details
+
+![Track Details](docs/images/track-detail-main.jpg)
+
+### Stage Lyrics
 
 ![Stage Lyrics](docs/images/stage-lyrics-main.jpg)
 
