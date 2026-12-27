@@ -18,6 +18,16 @@
 namespace {
 
 int passed = 0;
+const char* last_passed_check = "(before first check)";
+
+LONG WINAPI crash_filter(EXCEPTION_POINTERS* info) {
+    const DWORD code = (info && info->ExceptionRecord) ? info->ExceptionRecord->ExceptionCode : 0u;
+    const void* addr = (info && info->ExceptionRecord) ? info->ExceptionRecord->ExceptionAddress : nullptr;
+    std::fprintf(stderr, "FAILED unhandled SEH 0x%08lX at %p after check #%d (%s)\n",
+        static_cast<unsigned long>(code), addr, passed, last_passed_check ? last_passed_check : "");
+    std::fflush(stderr);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 
 void check(bool condition, const char* name) {
     if (!condition) {
@@ -25,11 +35,13 @@ void check(bool condition, const char* name) {
         std::exit(1);
     }
     ++passed;
+    last_passed_check = name;
 }
 
 } // namespace
 
 int main() {
+    SetUnhandledExceptionFilter(&crash_filter);
     using namespace amber;
     // Keep keyboard state and temporary windows independent of the user's desktop.
     const std::wstring desktop_name = L"AmberViewChecks" + std::to_wstring(GetCurrentProcessId());
