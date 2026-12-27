@@ -1373,7 +1373,8 @@ int main() {
         // Verify right-side lyrics collapse/restore and bottom dock immersive lyrics toggle
         const float wscale = GetDpiForWindow(window) / 96.f;
         SetWindowPos(window, nullptr, 0, 0, static_cast<int>(std::ceil(1280.f * wscale)),
-                     static_cast<int>(std::ceil(760.f * wscale)), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                     static_cast<int>(std::ceil(760.f * wscale)),
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
         const bool was_vis = state.lyrics_visible;
         navigation.invoke(Command::amber_toggle_lyrics_panel);
         check(state.lyrics_visible == !was_vis, "right-side lyrics button toggles right lyrics column visibility");
@@ -1572,7 +1573,7 @@ int main() {
 
     // Resize stress test across all target resolutions
     for (auto [w, h] : std::vector<std::pair<int, int>>{{1600, 1000}, {1000, 700}, {640, 480}, {1440, 900}}) {
-        SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
         view.step(1.0 / 60.0);
         view.render_now();
     }
@@ -2301,7 +2302,10 @@ int main() {
             NativeView drag_view(make_preview_host());
             HWND wnd = drag_view.create(nullptr, {40.f, 40.f, 1280.f, 800.f}, false);
             if (wnd) {
+                SetWindowPos(wnd, nullptr, 0, 0, 1280, 800, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
                 auto& ws = drag_view.state();
+                ws.system_reduced_motion = false;
+                ws.reduced_motion = false;
                 ws.amber_dashboard = true;
                 ws.depth = Depth::albums;
                 ws.album_mode = AlbumMode::grid;
