@@ -1,79 +1,91 @@
 # Nora for foobar2000
 
-简体中文 | [English](README.en.md)
+English | [简体中文](README.zh-CN.md)
 
-Nora for foobar2000（面板简称 `Nora`）是一款面向 foobar2000 2.x (x64) 的原生 C++20 播放器界面组件，采用 Direct3D 11、DXGI、Direct2D 1.1 与 DirectWrite 原生渲染，同时支持 Columns UI 面板与 Default UI 元素。
+Nora for foobar2000 (panel name `Nora`) is a native C++20 UI component for foobar2000 2.x (x64), rendered with Direct3D 11, DXGI, Direct2D 1.1, and DirectWrite. It supports both Columns UI panels and Default UI elements.
 
-播放列表、专辑流、专辑墙、曲目明细、歌词展示、底部波形控制台、实时对数频谱与双声道 VU 表均由原生代码直接绘制，音频分析与播放队列直接对接 foobar2000 SDK。
+Playlists, CoverFlow, Album Wall, track details, synced lyrics, waveform playback dock, logarithmic spectrum analyzer, and dual-channel VU meters are all rendered natively and wired directly into the foobar2000 SDK.
 
-![浅色专辑流](docs/images/coverflow-light.png)
+![CoverFlow Adaptive Palette](docs/images/coverflow-pulse.jpg)
 
-| 浅色专辑墙 | 深色沉浸歌词 |
+## Download
+
+| Package | Direct Download | Notes |
+| --- | --- | --- |
+| Standalone Component | [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component) | Install into existing foobar2000 2.x (x64) |
+| Portable Bundle | [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip) | Pre-configured x64 portable package, extract and run |
+| All Release Files | [Release v0.2.0](https://github.com/ShixSun/foobar2000-nora/releases/tag/v0.2.0) | Includes preview executable, checksums, and third-party notices |
+
+## Screenshots
+
+| CoverFlow (Compact Sidebar) | CoverFlow (Expanded Library) |
 | --- | --- |
-| ![浅色专辑墙](docs/images/album-wall-light.png) | ![深色沉浸歌词](docs/images/focus-lyrics-dark.png) |
+| ![CoverFlow Compact Sidebar](docs/images/coverflow-river.jpg) | ![CoverFlow Expanded Library](docs/images/coverflow-classic.jpg) |
+| Album Wall (Adaptive Glow) | Stage Lyrics (Light Theme) |
+| ![Album Wall Adaptive Glow](docs/images/album-wall-synthwave.jpg) | ![Stage Lyrics Light Theme](docs/images/stage-lyrics-light.jpg) |
 
-## 核心特性
+## Highlights
 
-- **无边框氛围画布与自适应取色** 内置浅色（银雾）与深色（墨银）两套外观，支持中英双语界面并同步 foobar2000 与 Columns UI 深浅主题；根据当前播放专辑封面提取主色与氛围光晕，全窗有机融合。
-- **专辑流与专辑墙双视图** 专辑流支持 3D 透视切换、滚轮/拖拽切碟与黑胶唱盘预览；专辑墙支持原比例封面排布、快捷播放与**长按拖动实时重排**（真实重排播放列表曲目，支持撤销与锁定保护）。
-- **全局搜索与快捷筛选** 支持 `Ctrl+F` 或侧栏搜索图标快速检索曲库、歌单与专辑，内置 `全部`、`Hi-Res` 与 `最近` 筛选标签；空歌单界面提供“添加文件夹”与“添加文件”双入口。
-- **平滑过渡与大曲库体验** 专辑流、专辑墙、曲目明细、沉浸歌词及各悬浮弹层均配备平滑交叉淡入与微动过渡；大专辑墙拖动或滚动时自动浮现首字母/年份定位胶囊。
-- **曲目明细与原生菜单集成** 支持多碟分组、音频规格与码率展示、Ctrl/Shift 多选、拖拽调序与跨歌单投递、繁简标签批量转换，以及 foobar2000 原生右键命令（属性、转换、播放增益、文件操作等）。
-- **沉浸歌词与多源歌词检索** 支持侧栏歌词与全屏专注歌词、双语译文与逐字着色、滚轮临时浏览与定位恢复；内置 WinHTTP 歌词检索（网易云、QQ 音乐、酷狗、LRCLIB）并深度对接 `foo_uie_eslyric`。
-- **悬浮透明控制台与音频可视化** 常驻动态波形进度条、悬停时间预览、播放队列与音量弹层、20 Hz 至 20 kHz 对数频谱柱与双声道 RMS 电平表。
+- **Borderless Ambient Canvas & Adaptive Palette** Ships with Light (Silver Fog) and Dark (Graphite Silver) themes, English/Chinese UI, and automatic synchronization with foobar2000 and Columns UI dark mode, tinted smoothly by the playing album cover.
+- **CoverFlow & Album Wall** CoverFlow features 3D perspective browsing, wheel/drag flipping, and vinyl preview; Album Wall preserves native aspect ratios and supports quick play plus **press-and-drag live reordering** of playlist albums with undo and lock protection.
+- **Global Search & Quick Filters** Press `Ctrl+F` or click the sidebar search icon to search playlists, albums, and tracks with `All`, `Hi-Res`, and `Recent` filter tabs. Empty playlists expose direct `Add Folder` and `Add Files` actions.
+- **Fluid Transitions & Large Libraries** Cross-fade and motion transitions across CoverFlow, Album Wall, track details, stage lyrics, and overlays, plus automatic letter/year jump pills when scrolling large album walls.
+- **Track Details & Native Menu Integration** Multi-disc grouping, audio spec badges, Ctrl/Shift multi-selection, drag reordering and cross-playlist drop, batch Simplified/Traditional Chinese tag conversion, and first-level native foobar2000 context commands.
+- **Stage Lyrics & Multi-Source Online Lookup** Sidebar and full-stage lyrics with bilingual translations, syllable highlighting, temporary wheel scrolling, built-in WinHTTP lookup (NetEase, QQ Music, Kugou, LRCLIB), and seamless `foo_uie_eslyric` integration.
+- **Floating Console & Audio Visualization** Persistent waveform scrub bar with hover time preview, queue and volume popovers, 20 Hz to 20 kHz logarithmic spectrum bars, and dual-channel RMS VU meters.
 
-## 环境要求
+## Requirements
 
-- Windows 10 或 Windows 11 (x64)
-- foobar2000 2.0 及以上版本 (x64)
-- 组件采用 `/MD` 动态链接，直接使用 foobar2000 2.x x64 自带的 VC++ 运行库（如精简版系统缺失，请安装最新版 Microsoft Visual C++ 2015–2022 Redistributable x64）
+- Windows 10 or Windows 11 (x64)
+- foobar2000 2.0 or newer (x64)
+- Dynamically linked with `/MD`, reusing the VC++ runtime bundled with foobar2000 2.x x64 (install the latest Microsoft Visual C++ 2015–2022 Redistributable x64 if missing on stripped Windows builds)
 
-## 安装与使用
+## Installation
 
-### 方式一 安装独立组件包
+### Option 1 Standalone Component
 
-1. 从 Releases 下载 `Nora-for-foobar2000-0.2.0.fb2k-component`。
-2. 在 foobar2000 中打开 `Preferences > Components`，选择 `Install...` 并载入组件包，确认重启。
-3. 可通过菜单 `View > Nora` 打开独立窗口，或在 Columns UI / Default UI 布局编辑器中添加 `Nora` 面板。
-4. 外观模式、启动视图、歌词显示与字号、双语译文、频谱、波形进度、动态效果和 VU 参考电平均可在 `Preferences > Display > Nora` 中调整并实时生效。
+1. Download [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component).
+2. In foobar2000, open `Preferences > Components`, click `Install...`, load the package, and restart.
+3. Open a standalone window from `View > Nora`, or add the `Nora` panel inside the Columns UI / Default UI layout editor.
+4. Configure appearance, language, start view, lyric visibility and font sizes, translations, spectrum, waveform, reduced motion, and VU reference level under `Preferences > Display > Nora`.
 
-### 方式二 使用本地便携整合包
+### Option 2 Portable Bundle
 
-通过下方打包脚本基于本机便携版 foobar2000 生成 `foobar2000-portable-x64.zip` 后，解压到任意目录并直接双击 `foobar2000.exe` 即可使用，默认采用浅色无缝整窗界面、38 号清晰歌词、4 源 ESLyric 歌词检索以及点击关闭最小化至系统托盘。
+Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/foobar2000-portable-x64.zip), extract it to any writable directory, and launch `foobar2000.exe` for a pre-configured seamless Columns UI layout with 4-source ESLyric searchers and minimize-to-tray on close.
 
-## 常用交互
+## Key Interactions
 
-- **播放列表与搜索** 单击切换浏览，双击从首曲播放，拖动列表项调整顺序，右键空白或列表项支持新建（`Ctrl+N`）、重命名（`F2`）、刷新封面（`F5`）与排序；点击侧栏搜索图标或按 `Ctrl+F` / `Ctrl+K` 打开快速搜索并可按 `全部`、`Hi-Res`、`最近` 筛选，`Ctrl+L` 定位至正在播放的歌单，左下角设置按钮可打开偏好设置。
-- **外观与窗口** 按 `T` 快速切换浅色与深色外观，按 `Ctrl+M` 切换迷你模式，按 `F11` 或 `Alt+Enter` 切换全屏。
-- **专辑浏览** 右上角切换专辑流与专辑墙；专辑墙支持直接长按拖动封面卡片手动调整专辑顺序；浏览页直接键入字符可按标题或歌手快速跳转；点击封面进入曲目明细，`Backspace`、`Alt+Left`、`Esc` 或鼠标侧键返回。
-- **曲目明细** 单击选中，双击或 `Enter` 播放，支持 `Ctrl` 单选、`Shift` 连选、`Ctrl+A` 全选、`Delete` 移除、`Ctrl+Z` 撤销、`Ctrl+Y` 重做、`Alt+Enter` 查看属性、`Ctrl+C` 复制选区；拖动曲目可调整顺序或投递到左侧歌单。
-- **队列与底栏** 右键曲目可选择“下一首播放”或“加入队尾”（快捷键 `Shift+Enter`）；底栏波形支持点击与拖动定位，点击左侧旋转封面可在当前视图定位正在播放的专辑，右下角定位按钮可跨歌单跳转至当前播放曲目。
-- **右键原生菜单** 曲目与专辑右键菜单首层直接显示 foobar2000 常用原生命令，按住 `Shift` 再右键或按 `Ctrl+Shift+F10` 可打开完整原生菜单。
+- **Playlists & Search** Click to browse, double-click to play from track 1, drag items to reorder, right-click for New (`Ctrl+N`), Rename (`F2`), Refresh Artwork (`F5`), and sort; press `Ctrl+F` or `Ctrl+K` for quick search, `Ctrl+L` to jump to the playing playlist, and click the bottom-left gear icon to open Preferences.
+- **Theme & Window** Press `T` to toggle Light/Dark appearance, `Ctrl+M` for mini mode, and `F11` or `Alt+Enter` for fullscreen.
+- **Album Browsing** Switch between CoverFlow and Album Wall in the top-right; press and drag Album Wall cards to reorder albums; type directly to jump by title or artist; click a cover to open tracks and press `Backspace`, `Alt+Left`, `Esc`, or Mouse Back to return.
+- **Track Details** Click to select, double-click or press `Enter` to play, `Ctrl`/`Shift` multi-select, `Ctrl+A` select all, `Delete` remove, `Ctrl+Z` undo, `Ctrl+Y` redo, `Alt+Enter` properties, `Ctrl+C` copy selection, and drag to reorder or drop onto sidebar playlists.
+- **Queue & Dock** Right-click tracks for Play Next or Add to Queue (`Shift+Enter`); click or drag the waveform to seek; click the bottom-left spinning cover to locate the playing album, or the bottom-right locate button to jump across playlists.
+- **Native Context Menu** Common foobar2000 native commands appear directly at top level; hold `Shift` while right-clicking or press `Ctrl+Shift+F10` for the full native menu.
 
-## 在线歌词与 ESLyric
+## Online Lyrics & ESLyric
 
-当当前曲目缺少本地同名 LRC、内嵌歌词或 profile 缓存歌词时，组件会自动获取在线歌词。
+When local `.lrc` files, embedded lyrics, and profile cache have no match, Nora fetches synced lyrics automatically.
 
-- **内置在线歌词** 通过 WinHTTP 发起 HTTPS 请求，依次匹配 `music.163.com`、`y.qq.com`、`lyrics.kugou.com` 与 `lrclib.net` 的时间轴歌词（网易云与 QQ 音乐源自动合并原词与译文，自动过滤无关现场、伴奏或 DJ 衍生版本）。
-- **ESLyric 集成** 安装 x64 版 `foo_uie_eslyric` 并重启播放器后，可在歌词区右键（或无歌词时点击“搜索歌词”按钮）调出 ESLyric 搜索窗口选择歌词，Nora 自动同步更新；无需额外添加 ESLyric 面板、注册 COM 或手动开启脚本控制。独立组件包不包含 ESLyric。
-- **离线使用** 无网络环境或未安装 ESLyric 时，本地 LRC、内嵌歌词与手动导入功能均正常工作。
+- **Built-in Lookup** Queries `music.163.com`, `y.qq.com`, `lyrics.kugou.com`, and `lrclib.net` over HTTPS via WinHTTP, merging original and translated lines when available while filtering out mismatched live/instrumental/DJ variants.
+- **ESLyric Integration** With x64 `foo_uie_eslyric` installed, right-click the lyric area (or click Search Lyrics when empty) to open ESLyric's search dialog and sync your selection back to Nora automatically. ESLyric is not bundled in the standalone component package.
+- **Offline Mode** Local `.lrc`, embedded tags, and manual lyric import work without network access or ESLyric.
 
-## 项目结构
+## Repository Layout
 
-| 目录 | 说明 |
+| Directory | Purpose |
 | --- | --- |
-| `component/` | foobar2000 组件入口、Columns UI / Default UI 面板与原生偏好设置页 |
-| `core/` | 视图状态、专辑聚合、布局计算、歌词解析、搜索与排序模型 |
-| `host/` | foobar2000 SDK 适配、状态持久化、在线歌词检索、ESLyric 桥接与离线预览宿主 |
-| `render/` | D3D11 / DXGI / Direct2D 1.1 / DirectWrite 渲染管线、场景与仪表绘制 |
-| `views/` | Win32 窗口生命周期、DPI 缩放、键鼠拖拽交互与子控件托管 |
-| `tests/` | 核心单测、视图交互测试与隔离 foobar2000 宿主验收组件 |
-| `tools/` | 依赖准备、MSVC 构建、快照验收、性能基准、本地便携打包与 ESLyric 歌词源脚本 |
-| `docs/` | 文档配图 |
+| `component/` | foobar2000 component registration, Columns UI / Default UI hosts, native Preferences page |
+| `core/` | Application state, album grouping, layout geometry, lyric parsing, search, and sorting |
+| `host/` | foobar2000 SDK adapter, persistence, online lyrics, ESLyric bridge, offline preview host |
+| `render/` | D3D11 / DXGI / Direct2D 1.1 / DirectWrite rendering pipeline, scenes, and meters |
+| `views/` | Win32 window lifecycle, per-monitor DPI scaling, pointer/keyboard/drag handling |
+| `tests/` | Core unit tests, offscreen view interaction tests, isolated foobar2000 host harness |
+| `tools/` | Dependency setup, MSVC build system, snapshot verification, benchmarks, portable packager, ESLyric searchers |
+| `docs/` | Documentation screenshots |
 
-## 从源码构建
+## Build From Source
 
-在 Windows x64 环境下准备 Python 3.12+，运行以下命令（若已在 x64 Native Tools 命令行中，可省略 `--toolchain`，否则脚本会自动拉取并校验项目内隔离 MSVC 工具链与 SDK 依赖）。
+On Windows x64 with Python 3.12+, run the commands below. Omit `--toolchain` if already running inside a Visual Studio x64 Native Tools prompt; otherwise the script fetches a verified project-local MSVC toolchain alongside the pinned SDKs.
 
 ```powershell
 python -m pip install -r tools/requirements.txt
@@ -82,28 +94,28 @@ python -B -X utf8 tools/build.py
 python -B -X utf8 tools/check-native.py
 ```
 
-构建完成后，组件包位于 `dist/Nora-for-foobar2000-0.2.0.fb2k-component`，离线交互预览程序位于 `dist/nora_native_preview.exe`。运行期状态与缓存保存在播放器 profile 目录内的 `nora-native`。
+Outputs are written to `dist/Nora-for-foobar2000-0.2.0.fb2k-component` and `dist/nora_native_preview.exe`. Runtime state and caches live inside `<profile>/nora-native`.
 
-### 隔离宿主验收
+### Isolated Host Verification
 
-可传入本机便携版 foobar2000 路径，验收脚本会将播放器复制到工程内 `.runtime` 副本中执行全量宿主交互与路径迁移测试，不会改动源目录。
+Pass a local portable `foobar2000.exe` path to test full component lifecycle, UI interactions, and portable relocation inside a disposable `.runtime` copy without modifying your source installation.
 
 ```powershell
 python -B -X utf8 tools/check-native.py --player "path/to/foobar2000.exe"
 ```
 
-追加 `--eslyric "path/to/foo_uie_eslyric.dll"` 可同步验证 ESLyric 连接、搜索选择与多面板生命周期。
+Append `--eslyric "path/to/foo_uie_eslyric.dll"` to verify ESLyric discovery, search selection, and multi-panel lifecycle.
 
-### 打包本地便携整合包
+### Local Portable Packaging
 
-本源码仓库不包含 foobar2000 本体或闭源第三方组件。如需基于本机便携版 foobar2000 生成干净的点击即用便携包，可执行本地打包脚本。
+This source repository does not store foobar2000 binaries or closed-source third-party components in Git. To build a clean click-and-play portable archive locally from your own x64 portable foobar2000 directory, run the packager below.
 
 ```powershell
 python -B -X utf8 tools/package-portable.py --player "path/to/foobar2000.exe"
 ```
 
-脚本只读取源目录，不修改本机配置，自动装配最新构建的 `Nora-for-foobar2000-0.2.0.fb2k-component`、无缝 Columns UI 布局（浅色默认、零顶栏与状态栏、关闭最小化至托盘）、4 源 ESLyric 配置及常见解码/输出组件，同时剔除多余面板与个人数据，输出到 `dist/foobar2000-portable-x64.zip`。支持 `--include-component`、`--minimal`、`--no-eslyric`、`--no-columns-ui` 按需裁剪。公开分发包含 foobar2000 本体的整包前，请自行确认符合 foobar2000 及所含第三方组件的许可协议。
+Output is written to `dist/foobar2000-portable-x64.zip`. Supports `--include-component`, `--minimal`, `--no-eslyric`, and `--no-columns-ui`. Verify the redistribution licenses of foobar2000 and any bundled third-party components before sharing portable archives publicly.
 
-## 开源许可
+## License
 
-本仓库源码采用 [MIT License](LICENSE) 开源。构建与发布包随附第三方依赖声明 `third-party-notices.txt`（涵盖 foobar2000 SDK、PFC、Columns UI SDK 与 libwebp）。
+Source code in this repository is licensed under the [MIT License](LICENSE). Built packages include `third-party-notices.txt` covering the foobar2000 SDK, PFC, Columns UI SDK, and libwebp.

@@ -289,6 +289,8 @@ int main() {
         HWND window = carousel.create(nullptr, {0.f, 0.f, 1920.f, 1125.f}, false);
         ShowWindow(window, SW_HIDE);
         auto& state = carousel.state();
+        state.system_reduced_motion = false;
+        state.reduced_motion = false;
         state.amber_dashboard = true;
         state.depth = Depth::albums;
         state.album_mode = AlbumMode::coverflow;
@@ -363,6 +365,8 @@ int main() {
     HWND hwnd = view.create(nullptr, {40.f, 40.f, 1440.f, 900.f}, false);
     check(hwnd != nullptr, "create top-level NativeView window");
     ShowWindow(hwnd, SW_HIDE);
+    view.state().system_reduced_motion = false;
+    view.state().reduced_motion = false;
 
     check(view.state().playlists.size() == 15, "preview host loads 15 curated playlists without all-music");
     check(view.state().albums.size() == 6, "preview host loads active playlist albums");
@@ -618,6 +622,8 @@ int main() {
         NativeView view(make_preview_host());
         HWND hwnd = view.create(nullptr, {40.f, 40.f, 1440.f, 900.f}, false);
         ShowWindow(hwnd, SW_HIDE);
+        view.state().system_reduced_motion = false;
+        view.state().reduced_motion = false;
         State saved = view.state();
         State& state = view.state();
         state.amber_dashboard = true;
@@ -1081,6 +1087,8 @@ int main() {
         HWND window = browsing.create(nullptr, {40.f, 40.f, 1440.f, 900.f}, false);
         ShowWindow(window, SW_HIDE);
         State& state = browsing.state();
+        state.system_reduced_motion = false;
+        state.reduced_motion = false;
         state.amber_dashboard = true;
         state.album_mode = AlbumMode::grid;
         state.grid_scroll = 37.f;
@@ -1188,6 +1196,7 @@ int main() {
         ShowWindow(window, SW_HIDE);
         State& state = navigation.state();
         state.amber_dashboard = true;
+        state.system_reduced_motion = false;
         state.reduced_motion = false;
         state.album_mode = AlbumMode::grid;
         const size_t album_index = state.albums.size() - 1;
@@ -2180,6 +2189,8 @@ int main() {
         HWND dhwnd = dview.create(nullptr, {0.f, 0.f, 360.f, 220.f}, false);
         check(dhwnd != nullptr, "short dashboard window creates cleanly");
         auto& ds = dview.state();
+        ds.system_reduced_motion = false;
+        ds.reduced_motion = false;
         ds.amber_dashboard = true;
         dview.render_now();
         // 1. Short window rename must not trigger std::clamp UB
@@ -2586,6 +2597,8 @@ int main() {
             NativeView nv(make_preview_host());
             nv.create(nullptr, {0.f, 0.f, 1440.f, 900.f}, false);
             auto& ns = nv.state();
+            ns.system_reduced_motion = false;
+            ns.reduced_motion = false;
             ns.amber_dashboard = true;
             std::vector<Hit> nhits;
             const AmberLayout wl = compute_amber_layout(1440.f, 900.f, ns);
