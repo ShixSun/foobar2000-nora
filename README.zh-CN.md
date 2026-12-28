@@ -16,7 +16,7 @@
 
 <br>
 
-<img src="docs/images/coverflow-main.jpg" alt="Nora for foobar2000 专辑流" width="100%">
+![Nora for foobar2000 专辑流](docs/images/coverflow-main.jpg)
 
 </div>
 
@@ -26,19 +26,19 @@
 
 保留封面原比例排布，支持快捷播放、**长按拖动实时重排专辑**（带撤销与锁定保护），大曲库滚动自动浮现首字母/年份定位胶囊。
 
-<img src="docs/images/album-wall-main.jpg" alt="专辑墙" width="100%">
+![专辑墙](docs/images/album-wall-main.jpg)
 
 ### 曲目明细
 
 多碟分组、无损规格与码率展示、拖拽调序与跨歌单投递、繁简标签批量转换，首层直出 foobar2000 常用原生右键命令。
 
-<img src="docs/images/track-detail-main.jpg" alt="曲目明细" width="100%">
+![曲目明细](docs/images/track-detail-main.jpg)
 
 ### 沉浸歌词与音频仪表
 
 侧栏与全屏沉浸歌词，支持双语译文、内置多源在线检索与 `foo_uie_eslyric` 联动，搭配底部常驻波形控制台、20 Hz 至 20 kHz 对数频谱与双声道 RMS VU 表。
 
-<img src="docs/images/stage-lyrics-main.jpg" alt="沉浸歌词" width="100%">
+![沉浸歌词](docs/images/stage-lyrics-main.jpg)
 
 ## 核心规格
 
@@ -67,7 +67,7 @@
 
 点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)，解压到任意可写目录并双击 `foobar2000.exe` 即可使用。默认预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索与关闭最小化至托盘（右键托盘图标退出）。
 
-完整发布文件、离线预览程序与 SHA-256 校验值见 [Releases](https://github.com/ShixSun/foobar2000-nora/releases/latest) 页面。
+所有历史版本见 [Releases](https://github.com/ShixSun/foobar2000-nora/releases) 页面。
 
 ## 环境要求
 

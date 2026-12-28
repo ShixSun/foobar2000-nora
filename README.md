@@ -16,7 +16,7 @@ English | [简体中文](README.zh-CN.md)
 
 <br>
 
-<img src="docs/images/coverflow-main.jpg" alt="Nora for foobar2000 CoverFlow" width="100%">
+![Nora for foobar2000 CoverFlow](docs/images/coverflow-main.jpg)
 
 </div>
 
@@ -26,19 +26,19 @@ English | [简体中文](README.zh-CN.md)
 
 Native cover aspect ratios, quick play, press-and-drag live album reordering with undo and lock protection, and instant jump pills for large libraries.
 
-<img src="docs/images/album-wall-main.jpg" alt="Album Wall" width="100%">
+![Album Wall](docs/images/album-wall-main.jpg)
 
 ### Track Details
 
 Multi-disc grouping, lossless audio specs and bitrates, drag reordering, cross-playlist drop, batch Simplified/Traditional Chinese tag conversion, and first-level native foobar2000 context menus.
 
-<img src="docs/images/track-detail-main.jpg" alt="Track Details" width="100%">
+![Track Details](docs/images/track-detail-main.jpg)
 
 ### Stage Lyrics & Audio Meters
 
 Synced and bilingual lyrics with built-in online lookup and `foo_uie_eslyric` integration, paired with a waveform scrub dock, 20 Hz to 20 kHz logarithmic spectrum, and dual-channel RMS VU meters.
 
-<img src="docs/images/stage-lyrics-main.jpg" alt="Stage Lyrics" width="100%">
+![Stage Lyrics](docs/images/stage-lyrics-main.jpg)
 
 ## Capabilities
 
@@ -67,7 +67,7 @@ Synced and bilingual lyrics with built-in online lookup and `foo_uie_eslyric` in
 
 Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip), extract to any writable folder, and run `foobar2000.exe` for a pre-configured seamless Columns UI layout with 4-source ESLyric searchers and minimize-to-tray on close (right-click tray icon to exit).
 
-All release files, offline preview binary, and SHA-256 checksums are available on the [Releases](https://github.com/ShixSun/foobar2000-nora/releases/latest) page.
+See all releases on the [Releases](https://github.com/ShixSun/foobar2000-nora/releases) page.
 
 ## Requirements
 
