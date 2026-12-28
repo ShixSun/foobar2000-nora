@@ -2,9 +2,9 @@
 
 # Nora for foobar2000
 
-GPU-accelerated native UI component for foobar2000 with CoverFlow, Album Wall, synced lyrics, and live audio meters
+A foobar2000 UI component featuring CoverFlow, Album Wall, synced lyrics, and live audio meters
 
-English | [简体中文](README.zh-CN.md) | [Install](#install) | [Releases](https://github.com/ShixSun/foobar2000-nora/releases)
+English | [简体中文](README.zh-CN.md)
 
 [![Release](https://img.shields.io/github/v/release/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/ShixSun/foobar2000-nora/release.yml?branch=main&style=flat-square&label=build&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/actions)
@@ -20,23 +20,13 @@ English | [简体中文](README.zh-CN.md) | [Install](#install) | [Releases](htt
 
 ## Screenshots
 
-### Album Wall
+![Album Wall, Track Details, and Stage Lyrics](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
-Native cover aspect ratios, quick play, drag-and-drop reordering with undo and lock protection, and index jump pills.
-
-![Album Wall](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/album-wall-main.jpg)
-
-### Track Details
-
-Multi-disc grouping, lossless specs and bitrates, drag reordering, cross-playlist drop, and native context menus.
-
-![Track Details](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/track-detail-main.jpg)
-
-### Stage Lyrics
-
-Synced and bilingual lyrics with online lookup, waveform scrub dock, logarithmic spectrum analyzer, and dual RMS VU meters.
-
-![Stage Lyrics](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/stage-lyrics-main.jpg)
+<p align="center">
+  <a href="docs/images/album-wall-main.jpg">Album Wall</a> |
+  <a href="docs/images/track-detail-main.jpg">Track Details</a> |
+  <a href="docs/images/stage-lyrics-main.jpg">Stage Lyrics</a>
+</p>
 
 ## Features
 

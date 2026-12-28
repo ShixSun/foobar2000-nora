@@ -2,9 +2,9 @@
 
 # Nora for foobar2000
 
-GPU 加速的 foobar2000 原生界面组件，集专辑流、专辑墙、沉浸歌词与实时音频仪表于一体
+foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音频仪表
 
-[English](README.md) | 简体中文 | [安装](#安装) | [Releases](https://github.com/ShixSun/foobar2000-nora/releases)
+[English](README.md) | 简体中文
 
 [![Release](https://img.shields.io/github/v/release/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/ShixSun/foobar2000-nora/release.yml?branch=main&style=flat-square&label=build&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/actions)
@@ -20,23 +20,13 @@ GPU 加速的 foobar2000 原生界面组件，集专辑流、专辑墙、沉浸�
 
 ## 实机截图
 
-### 专辑墙
+![专辑墙、曲目明细与沉浸歌词](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
-保留封面原比例排布，支持快捷播放、长按拖动重排（带撤销与锁定保护）及索引定位胶囊。
-
-![专辑墙](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/album-wall-main.jpg)
-
-### 曲目明细
-
-多碟分组、无损规格与码率展示、拖拽调序、跨歌单投递与原生右键菜单。
-
-![曲目明细](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/track-detail-main.jpg)
-
-### 沉浸歌词
-
-同步与双语沉浸歌词、在线检索、波形进度条、对数频谱与双声道 VU 表。
-
-![沉浸歌词](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/stage-lyrics-main.jpg)
+<p align="center">
+  <a href="docs/images/album-wall-main.jpg">专辑墙</a> |
+  <a href="docs/images/track-detail-main.jpg">曲目明细</a> |
+  <a href="docs/images/stage-lyrics-main.jpg">沉浸歌词</a>
+</p>
 
 ## 核心特性
 
