@@ -57,12 +57,15 @@ Synced and bilingual lyrics with built-in online lookup and `foo_uie_eslyric` in
 
 1. Download [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component).
 2. In foobar2000, open `Preferences > Components > Install...`, load the file, click `Apply`, and restart.
-3. Open Nora via `View > Nora` (standalone window), `View > Layout > Enable layout editing mode` (Default UI), or `Preferences > Display > Columns UI > Layout` (Columns UI).
+3. Open Nora in any of these ways
+   - **Standalone window** `View > Nora`
+   - **Default UI** `View > Layout > Enable layout editing mode`, then replace a container with `Nora`
+   - **Columns UI** `Preferences > Display > Columns UI > Layout`, then insert `Panels > Nora`
 4. Customize appearance, language, start view, lyric sizes, spectrum, waveform, and VU reference level under `Preferences > Display > Nora`.
 
 ### Portable Bundle
 
-Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip), extract to any writable folder, and run `foobar2000.exe` for a pre-configured seamless Columns UI layout with 4-source ESLyric searchers and minimize-to-tray on close.
+Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip), extract to any writable folder, and run `foobar2000.exe` for a pre-configured seamless Columns UI layout with 4-source ESLyric searchers and minimize-to-tray on close (right-click tray icon to exit).
 
 All release files, offline preview binary, and SHA-256 checksums are available on the [Releases](https://github.com/ShixSun/foobar2000-nora/releases/latest) page.
 

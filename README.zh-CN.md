@@ -57,12 +57,15 @@
 
 1. 点击下载 [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component)。
 2. 在 foobar2000 中打开 `Preferences > Components > Install...`，载入组件包并点击 `Apply` 重启。
-3. 通过 `View > Nora` 打开独立窗口，或在 Default UI（`View > Layout > Enable layout editing mode`）/ Columns UI（`Preferences > Display > Columns UI > Layout`）中添加 `Nora` 面板。
+3. 任选以下入口打开 Nora
+   - **独立窗口** `View > Nora`
+   - **Default UI** `View > Layout > Enable layout editing mode`，将容器替换为 `Nora`
+   - **Columns UI** `Preferences > Display > Columns UI > Layout`，插入 `Panels > Nora`
 4. 外观、语言、启动视图、歌词字号、频谱、波形与 VU 参考电平均可在 `Preferences > Display > Nora` 中实时调整。
 
 ### 便携整合包
 
-点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)，解压到任意可写目录并双击 `foobar2000.exe` 即可使用。默认预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索与关闭最小化至托盘。
+点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)，解压到任意可写目录并双击 `foobar2000.exe` 即可使用。默认预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索与关闭最小化至托盘（右键托盘图标退出）。
 
 完整发布文件、离线预览程序与 SHA-256 校验值见 [Releases](https://github.com/ShixSun/foobar2000-nora/releases/latest) 页面。
 

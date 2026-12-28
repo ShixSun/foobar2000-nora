@@ -1,0 +1,11 @@
+name: Feature Request
+description: Suggest an enhancement or new capability for Nora for foobar2000
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposal
+      placeholder: Describe what you would like to add or improve and the use case behind it.
+    validations:
+      required: true
