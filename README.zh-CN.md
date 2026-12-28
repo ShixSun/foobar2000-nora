@@ -43,9 +43,10 @@ GPU 加速的 foobar2000 原生界面组件，集专辑流、专辑墙、沉浸�
 | 模块 | 说明 |
 | --- | --- |
 | 核心视图 | 专辑流与黑胶预览、支持拖拽重排的专辑墙、多碟曲目明细与沉浸歌词舞台 |
-| 歌词与仪表 | 本地 `.lrc`、内嵌歌词、内置 HTTPS 检索（网易云、QQ 音乐、酷狗、LRCLIB）、`foo_uie_eslyric`、波形进度、20 Hz 至 20 kHz 频谱与双声道 RMS VU 表 |
-| 曲库与搜索 | 全局搜索（`全部`、`Hi-Res`、`最近`）、跨歌单拖拽投递、原生右键菜单与繁简标签批量转换 |
-| 主题与语言 | 浅色（银雾）与深色（墨银）双外观、封面自适应氛围取色、同步宿主深浅模式与中英双语自动切换 |
+| 同步歌词 | 本地 `.lrc`、内嵌歌词、内置 HTTPS 检索（网易云、QQ 音乐、酷狗、LRCLIB）与 `foo_uie_eslyric` |
+| 音频仪表 | 底部波形进度控制台、20 Hz 至 20 kHz 对数频谱与双声道 RMS VU 表 |
+| 曲库搜索 | 全局搜索（`全部`、`Hi-Res`、`最近`）、跨歌单拖拽投递、原生右键菜单与繁简标签批量转换 |
+| 主题语言 | 浅色（银雾）与深色（墨银）双外观、封面自适应氛围取色、同步宿主深浅模式与中英双语自动切换 |
 | 面板宿主 | Columns UI 面板、Default UI 元素与独立窗口（`View > Nora`） |
 | 原生引擎 | C++20 + Direct3D 11、DXGI、Direct2D 1.1、DirectWrite、WIC 与静态 libwebp |
 
@@ -59,7 +60,7 @@ GPU 加速的 foobar2000 原生界面组件，集专辑流、专辑墙、沉浸�
    - **独立窗口** — `View > Nora`
    - **Default UI** — `View > Layout > Enable layout editing mode`，将容器替换为 `Nora`
    - **Columns UI** — `Preferences > Display > Columns UI > Layout`，插入 `Panels > Nora`
-4. 外观、语言、启动视图、歌词、频谱、波形与 VU 参考电平均可在 `Preferences > Display > Nora` 中实时调整。
+4. 外观、语言、启动视图、歌词与音频仪表均可在 `Preferences > Display > Nora` 中实时调整。
 
 ### 便携整合包
 

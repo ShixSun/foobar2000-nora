@@ -43,11 +43,12 @@ Synced and bilingual lyrics with online lookup, waveform scrub dock, logarithmic
 | Feature | Highlights |
 | --- | --- |
 | Views | CoverFlow with vinyl preview, Album Wall with drag reordering, Track Details, and Stage Lyrics |
-| Lyrics & Visuals | Local `.lrc`, embedded tags, built-in HTTPS lookup (NetEase, QQ Music, Kugou, LRCLIB), `foo_uie_eslyric`, waveform dock, 20 Hz to 20 kHz spectrum, and dual RMS VU meters |
-| Library & Search | Global search (`All`, `Hi-Res`, `Recent`), cross-playlist drag-and-drop, native context menus, and Simplified/Traditional tag conversion |
-| Themes & Language | Silver Fog (Light) and Graphite Silver (Dark), cover-adaptive palette, host dark mode sync, and automatic English / Chinese UI |
-| UI Hosts | Columns UI panel, Default UI element, and standalone window (`View > Nora`) |
-| Native Engine | C++20 with Direct3D 11, DXGI, Direct2D 1.1, DirectWrite, WIC, and static libwebp |
+| Lyrics | Local `.lrc`, embedded tags, built-in HTTPS lookup (NetEase, QQ Music, Kugou, LRCLIB), and `foo_uie_eslyric` |
+| Visuals | Waveform scrub dock, 20 Hz to 20 kHz logarithmic spectrum, and dual RMS VU meters |
+| Library | Global search (`All`, `Hi-Res`, `Recent`), cross-playlist drag-and-drop, native context menus, and CJK tag conversion |
+| Themes | Silver Fog (Light) and Graphite Silver (Dark), cover-adaptive palette, host dark mode sync, and English / Chinese UI |
+| Hosts | Columns UI panel, Default UI element, and standalone window (`View > Nora`) |
+| Engine | Native C++20 with Direct3D 11, DXGI, Direct2D 1.1, DirectWrite, WIC, and static libwebp |
 
 ## Install
 
@@ -59,7 +60,7 @@ Synced and bilingual lyrics with online lookup, waveform scrub dock, logarithmic
    - **Standalone window** — `View > Nora`
    - **Default UI** — `View > Layout > Enable layout editing mode`, replace a container with `Nora`
    - **Columns UI** — `Preferences > Display > Columns UI > Layout`, insert `Panels > Nora`
-4. Configure theme, language, start view, lyrics, spectrum, waveform, and VU reference in `Preferences > Display > Nora`.
+4. Configure theme, language, start view, lyrics, and audio meters in `Preferences > Display > Nora`.
 
 ### Portable Bundle
 
