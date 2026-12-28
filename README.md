@@ -16,7 +16,7 @@ English | [简体中文](README.zh-CN.md)
 
 <br>
 
-![Nora for foobar2000 CoverFlow](docs/images/coverflow-main.jpg)
+![Nora for foobar2000 CoverFlow](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
 
 </div>
 
@@ -26,19 +26,19 @@ English | [简体中文](README.zh-CN.md)
 
 Native cover aspect ratios, quick play, press-and-drag live album reordering with undo and lock protection, and instant jump pills for large libraries.
 
-![Album Wall](docs/images/album-wall-main.jpg)
+![Album Wall](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/album-wall-main.jpg)
 
 ### Track Details
 
 Multi-disc grouping, lossless audio specs and bitrates, drag reordering, cross-playlist drop, batch Simplified/Traditional Chinese tag conversion, and first-level native foobar2000 context menus.
 
-![Track Details](docs/images/track-detail-main.jpg)
+![Track Details](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/track-detail-main.jpg)
 
 ### Stage Lyrics & Audio Meters
 
 Synced and bilingual lyrics with built-in online lookup and `foo_uie_eslyric` integration, paired with a waveform scrub dock, 20 Hz to 20 kHz logarithmic spectrum, and dual-channel RMS VU meters.
 
-![Stage Lyrics](docs/images/stage-lyrics-main.jpg)
+![Stage Lyrics](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/stage-lyrics-main.jpg)
 
 ## Capabilities
 
