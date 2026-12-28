@@ -2,9 +2,9 @@
 
 # Nora for foobar2000
 
-面向 foobar2000 的原生 Direct2D / D3D11 播放器界面组件
+GPU 加速的 foobar2000 原生界面组件，集专辑流、专辑墙、沉浸歌词与实时音频仪表于一体
 
-[English](README.md) | 简体中文
+[English](README.md) | 简体中文 | [安装](#安装) | [Releases](https://github.com/ShixSun/foobar2000-nora/releases)
 
 [![Release](https://img.shields.io/github/v/release/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/ShixSun/foobar2000-nora/release.yml?branch=main&style=flat-square&label=build&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/actions)
@@ -14,42 +14,40 @@
 [![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component)
 [![下载便携整合包](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E4%BE%BF%E6%90%BA%E6%95%B4%E5%90%88%E5%8C%85%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)
 
-<br>
-
 ![Nora for foobar2000 专辑流](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
 
 </div>
 
-## 实机展示
+## 实机截图
 
 ### 专辑墙
 
-保留封面原比例排布，支持快捷播放、**长按拖动实时重排专辑**（带撤销与锁定保护），大曲库滚动自动浮现首字母/年份定位胶囊。
+保留封面原比例排布，支持快捷播放、长按拖动重排（带撤销与锁定保护）及索引定位胶囊。
 
 ![专辑墙](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/album-wall-main.jpg)
 
 ### 曲目明细
 
-多碟分组、无损规格与码率展示、拖拽调序与跨歌单投递、繁简标签批量转换，首层直出 foobar2000 常用原生右键命令。
+多碟分组、无损规格与码率展示、拖拽调序、跨歌单投递与原生右键菜单。
 
 ![曲目明细](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/track-detail-main.jpg)
 
-### 沉浸歌词与音频仪表
+### 沉浸歌词
 
-侧栏与全屏沉浸歌词，支持双语译文、内置多源在线检索与 `foo_uie_eslyric` 联动，搭配底部常驻波形控制台、20 Hz 至 20 kHz 对数频谱与双声道 RMS VU 表。
+同步与双语沉浸歌词、在线检索、波形进度条、对数频谱与双声道 VU 表。
 
 ![沉浸歌词](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/stage-lyrics-main.jpg)
 
-## 核心规格
+## 核心特性
 
 | 模块 | 说明 |
 | --- | --- |
-| 原生渲染 | C++20 + Direct3D 11、DXGI、Direct2D 1.1、DirectWrite、WIC 与静态 libwebp |
-| 面板宿主 | 同时支持 Columns UI 面板、Default UI 元素与独立窗口（`View > Nora`） |
-| 主题与取色 | 浅色（银雾）与深色（墨银）双外观，封面自适应氛围取色，同步宿主深浅模式 |
-| 界面语言 | 中英双语（默认跟随 Windows，可在 `Preferences > Display > Nora` 切换） |
-| 搜索与筛选 | 全局快速搜索，内置 `全部`、`Hi-Res` 与 `最近` 筛选标签 |
-| 歌词来源 | 本地 `.lrc`、内嵌歌词、内置 HTTPS 检索（网易云、QQ 音乐、酷狗、LRCLIB）与 `foo_uie_eslyric` |
+| 核心视图 | 专辑流与黑胶预览、支持拖拽重排的专辑墙、多碟曲目明细与沉浸歌词舞台 |
+| 歌词与仪表 | 本地 `.lrc`、内嵌歌词、内置 HTTPS 检索（网易云、QQ 音乐、酷狗、LRCLIB）、`foo_uie_eslyric`、波形进度、20 Hz 至 20 kHz 频谱与双声道 RMS VU 表 |
+| 曲库与搜索 | 全局搜索（`全部`、`Hi-Res`、`最近`）、跨歌单拖拽投递、原生右键菜单与繁简标签批量转换 |
+| 主题与语言 | 浅色（银雾）与深色（墨银）双外观、封面自适应氛围取色、同步宿主深浅模式与中英双语自动切换 |
+| 面板宿主 | Columns UI 面板、Default UI 元素与独立窗口（`View > Nora`） |
+| 原生引擎 | C++20 + Direct3D 11、DXGI、Direct2D 1.1、DirectWrite、WIC 与静态 libwebp |
 
 ## 安装
 
@@ -58,22 +56,22 @@
 1. 点击下载 [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component)。
 2. 在 foobar2000 中打开 `Preferences > Components > Install...`，载入组件包并点击 `Apply` 重启。
 3. 任选以下入口打开 Nora
-   - **独立窗口** `View > Nora`
-   - **Default UI** `View > Layout > Enable layout editing mode`，将容器替换为 `Nora`
-   - **Columns UI** `Preferences > Display > Columns UI > Layout`，插入 `Panels > Nora`
-4. 外观、语言、启动视图、歌词字号、频谱、波形与 VU 参考电平均可在 `Preferences > Display > Nora` 中实时调整。
+   - **独立窗口** — `View > Nora`
+   - **Default UI** — `View > Layout > Enable layout editing mode`，将容器替换为 `Nora`
+   - **Columns UI** — `Preferences > Display > Columns UI > Layout`，插入 `Panels > Nora`
+4. 外观、语言、启动视图、歌词、频谱、波形与 VU 参考电平均可在 `Preferences > Display > Nora` 中实时调整。
 
 ### 便携整合包
 
-点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)，解压到任意可写目录并双击 `foobar2000.exe` 即可使用。默认预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索与关闭最小化至托盘（右键托盘图标退出）。
-
-所有历史版本见 [Releases](https://github.com/ShixSun/foobar2000-nora/releases) 页面。
+点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)，解压到任意可写目录并运行 `foobar2000.exe`。预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索与关闭最小化至托盘（右键托盘图标退出）。
 
 ## 环境要求
 
-- Windows 10 或 Windows 11 (x64)
-- foobar2000 2.0 及以上版本 (x64)
+- Windows 10 / 11 (x64)
+- foobar2000 2.0+ (x64)
 
 ## 开源许可
 
 本仓库源码采用 [MIT License](LICENSE) 开源。发布包随附第三方依赖声明 `third-party-notices.txt`（涵盖 foobar2000 SDK、PFC、Columns UI SDK 与 libwebp）。
+
+[Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)

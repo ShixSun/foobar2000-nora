@@ -2,9 +2,9 @@
 
 # Nora for foobar2000
 
-Native Direct2D / D3D11 UI component for foobar2000
+GPU-accelerated native UI component for foobar2000 with CoverFlow, Album Wall, synced lyrics, and live audio meters
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md) | [Install](#install) | [Releases](https://github.com/ShixSun/foobar2000-nora/releases)
 
 [![Release](https://img.shields.io/github/v/release/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/ShixSun/foobar2000-nora/release.yml?branch=main&style=flat-square&label=build&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/actions)
@@ -14,66 +14,64 @@ English | [简体中文](README.zh-CN.md)
 [![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component)
 [![Download Portable ZIP](https://img.shields.io/badge/Download-Portable%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)
 
-<br>
-
 ![Nora for foobar2000 CoverFlow](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
 
 </div>
 
-## Visual Showcase
+## Screenshots
 
 ### Album Wall
 
-Native cover aspect ratios, quick play, press-and-drag live album reordering with undo and lock protection, and instant jump pills for large libraries.
+Native cover aspect ratios, quick play, drag-and-drop reordering with undo and lock protection, and index jump pills.
 
 ![Album Wall](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/album-wall-main.jpg)
 
 ### Track Details
 
-Multi-disc grouping, lossless audio specs and bitrates, drag reordering, cross-playlist drop, batch Simplified/Traditional Chinese tag conversion, and first-level native foobar2000 context menus.
+Multi-disc grouping, lossless specs and bitrates, drag reordering, cross-playlist drop, and native context menus.
 
 ![Track Details](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/track-detail-main.jpg)
 
-### Stage Lyrics & Audio Meters
+### Stage Lyrics
 
-Synced and bilingual lyrics with built-in online lookup and `foo_uie_eslyric` integration, paired with a waveform scrub dock, 20 Hz to 20 kHz logarithmic spectrum, and dual-channel RMS VU meters.
+Synced and bilingual lyrics with online lookup, waveform scrub dock, logarithmic spectrum analyzer, and dual RMS VU meters.
 
 ![Stage Lyrics](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/stage-lyrics-main.jpg)
 
-## Capabilities
+## Features
 
-| Area | Details |
+| Feature | Highlights |
 | --- | --- |
-| Rendering | Native C++20 with Direct3D 11, DXGI, Direct2D 1.1, DirectWrite, WIC, and static libwebp |
+| Views | CoverFlow with vinyl preview, Album Wall with drag reordering, Track Details, and Stage Lyrics |
+| Lyrics & Visuals | Local `.lrc`, embedded tags, built-in HTTPS lookup (NetEase, QQ Music, Kugou, LRCLIB), `foo_uie_eslyric`, waveform dock, 20 Hz to 20 kHz spectrum, and dual RMS VU meters |
+| Library & Search | Global search (`All`, `Hi-Res`, `Recent`), cross-playlist drag-and-drop, native context menus, and Simplified/Traditional tag conversion |
+| Themes & Language | Silver Fog (Light) and Graphite Silver (Dark), cover-adaptive palette, host dark mode sync, and automatic English / Chinese UI |
 | UI Hosts | Columns UI panel, Default UI element, and standalone window (`View > Nora`) |
-| Appearance | Light (Silver Fog) and Dark (Graphite Silver) themes, cover-adaptive palette, host dark mode sync |
-| Language | English and Chinese UI (follows Windows automatically, switchable in `Preferences > Display > Nora`) |
-| Search & Filters | Global search with `All`, `Hi-Res`, and `Recent` filter tabs |
-| Lyrics | Local `.lrc`, embedded lyrics, built-in HTTPS lookup (NetEase, QQ Music, Kugou, LRCLIB), and `foo_uie_eslyric` |
+| Native Engine | C++20 with Direct3D 11, DXGI, Direct2D 1.1, DirectWrite, WIC, and static libwebp |
 
 ## Install
 
 ### Standalone Component
 
 1. Download [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component).
-2. In foobar2000, open `Preferences > Components > Install...`, load the file, click `Apply`, and restart.
-3. Open Nora in any of these ways
-   - **Standalone window** `View > Nora`
-   - **Default UI** `View > Layout > Enable layout editing mode`, then replace a container with `Nora`
-   - **Columns UI** `Preferences > Display > Columns UI > Layout`, then insert `Panels > Nora`
-4. Customize appearance, language, start view, lyric sizes, spectrum, waveform, and VU reference level under `Preferences > Display > Nora`.
+2. Open `Preferences > Components > Install...` in foobar2000, load the package, click `Apply`, and restart.
+3. Open Nora in any supported host
+   - **Standalone window** — `View > Nora`
+   - **Default UI** — `View > Layout > Enable layout editing mode`, replace a container with `Nora`
+   - **Columns UI** — `Preferences > Display > Columns UI > Layout`, insert `Panels > Nora`
+4. Configure theme, language, start view, lyrics, spectrum, waveform, and VU reference in `Preferences > Display > Nora`.
 
 ### Portable Bundle
 
-Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip), extract to any writable folder, and run `foobar2000.exe` for a pre-configured seamless Columns UI layout with 4-source ESLyric searchers and minimize-to-tray on close (right-click tray icon to exit).
-
-See all releases on the [Releases](https://github.com/ShixSun/foobar2000-nora/releases) page.
+Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip), extract to any writable folder, and run `foobar2000.exe`. Pre-configured with a seamless Columns UI layout, 4-source ESLyric searchers, and minimize-to-tray on close (right-click the tray icon to exit).
 
 ## Requirements
 
-- Windows 10 or Windows 11 (x64)
-- foobar2000 2.0 or newer (x64)
+- Windows 10 / 11 (x64)
+- foobar2000 2.0+ (x64)
 
 ## License
 
-Licensed under the [MIT License](LICENSE). Release packages include `third-party-notices.txt` covering the foobar2000 SDK, PFC, Columns UI SDK, and libwebp.
+Released under the [MIT License](LICENSE). Distribution packages include `third-party-notices.txt` covering the foobar2000 SDK, PFC, Columns UI SDK, and libwebp.
+
+[Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
