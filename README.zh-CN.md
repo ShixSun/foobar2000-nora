@@ -20,11 +20,12 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 ## 实机截图
 
-![专辑墙、曲目明细与沉浸歌词](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
+![专辑流展开态、曲目明细与专辑墙](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
 <p align="center">
-  <a href="docs/images/album-wall-main.jpg">专辑墙</a> |
+  <a href="docs/images/coverflow-expanded-main.jpg">专辑流展开态</a> |
   <a href="docs/images/track-detail-main.jpg">曲目明细</a> |
+  <a href="docs/images/album-wall-main.jpg">专辑墙</a> |
   <a href="docs/images/stage-lyrics-main.jpg">沉浸歌词</a>
 </p>
 
@@ -32,11 +33,12 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 | 模块 | 说明 |
 | --- | --- |
-| 核心视图 | 专辑流与黑胶预览、支持拖拽重排的专辑墙、多碟曲目明细与沉浸歌词舞台 |
+| 核心视图 | 双侧对称 3D 专辑流与黑胶预览、开放式自然融合专辑墙（支持拖拽重排）、多碟曲目明细与沉浸歌词舞台 |
+| 视觉界面 | 液态磨砂玻璃卡片与分段控件、封面自适应氛围取色、顶栏无痕 DWM 协同变色与连续渐变柔雾侧栏 |
 | 同步歌词 | 本地 `.lrc`、内嵌歌词、内置 HTTPS 检索（网易云、QQ 音乐、酷狗、LRCLIB）与 `foo_uie_eslyric` |
-| 音频仪表 | 底部波形进度控制台、20 Hz 至 20 kHz 对数频谱与双声道 RMS VU 表 |
+| 音频仪表 | 底部波形进度控制台、20 Hz 至 20 kHz 透亮对数频谱与双声道 RMS VU 表 |
 | 曲库搜索 | 全局搜索（`全部`、`Hi-Res`、`最近`）、跨歌单拖拽投递、原生右键菜单与繁简标签批量转换 |
-| 主题语言 | 浅色（银雾）与深色（墨银）双外观、封面自适应氛围取色、同步宿主深浅模式与中英双语自动切换 |
+| 主题语言 | 浅色（银雾）与深色（墨银）双外观、同步宿主深浅模式与中英双语自动切换 |
 | 面板宿主 | Columns UI 面板、Default UI 元素与独立窗口（`View > Nora`） |
 | 原生引擎 | C++20 + Direct3D 11、DXGI、Direct2D 1.1、DirectWrite、WIC 与静态 libwebp |
 

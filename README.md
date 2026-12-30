@@ -20,11 +20,12 @@ English | [简体中文](README.zh-CN.md)
 
 ## Screenshots
 
-![Album Wall, Track Details, and Stage Lyrics](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
+![CoverFlow Expanded, Track Details, and Album Wall](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
 <p align="center">
-  <a href="docs/images/album-wall-main.jpg">Album Wall</a> |
+  <a href="docs/images/coverflow-expanded-main.jpg">CoverFlow (Expanded)</a> |
   <a href="docs/images/track-detail-main.jpg">Track Details</a> |
+  <a href="docs/images/album-wall-main.jpg">Album Wall</a> |
   <a href="docs/images/stage-lyrics-main.jpg">Stage Lyrics</a>
 </p>
 
@@ -32,11 +33,12 @@ English | [简体中文](README.zh-CN.md)
 
 | Feature | Highlights |
 | --- | --- |
-| Views | CoverFlow with vinyl preview, Album Wall with drag reordering, Track Details, and Stage Lyrics |
+| Views | Symmetric 3D CoverFlow with studio vinyl peek, open-air Album Wall with drag reordering, Track Details, and Stage Lyrics |
+| Visuals | Liquid Glass cards and controls, Stage Aura cover-adaptive palettes, seamless DWM titlebar sync, and continuous frosted sidebar |
 | Lyrics | Local `.lrc`, embedded tags, built-in HTTPS lookup (NetEase, QQ Music, Kugou, LRCLIB), and `foo_uie_eslyric` |
-| Visuals | Waveform scrub dock, 20 Hz to 20 kHz logarithmic spectrum, and dual RMS VU meters |
+| Audio | Waveform scrub dock, 20 Hz to 20 kHz translucent crystal spectrum, and dual RMS VU meters |
 | Library | Global search (`All`, `Hi-Res`, `Recent`), cross-playlist drag-and-drop, native context menus, and CJK tag conversion |
-| Themes | Silver Fog (Light) and Graphite Silver (Dark), cover-adaptive palette, host dark mode sync, and English / Chinese UI |
+| Themes | Silver Fog (Light) and Graphite Silver (Dark), host dark mode sync, and English / Chinese UI |
 | Hosts | Columns UI panel, Default UI element, and standalone window (`View > Nora`) |
 | Engine | Native C++20 with Direct3D 11, DXGI, Direct2D 1.1, DirectWrite, WIC, and static libwebp |
 
