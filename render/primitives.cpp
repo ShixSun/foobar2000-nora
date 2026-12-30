@@ -1555,15 +1555,15 @@ void Renderer::draw_eq_bars(Rect box, float phase, bool active, Color color) {
 
 void Renderer::draw_detail_track_background(Rect row, float radius, bool current, bool selected, float hover) {
     if (current) {
-        // Borderless luminous mist sweep (zero opaque slab, zero box outline)
+        // Luminous frosted glass mist sweep with delicate top highlight & glowing accent filament
         const Color base_c = pal_.light
-            ? rgba(0xff, 0xff, 0xff, .38f)
-            : rgba(0xff, 0xff, 0xff, .058f);
+            ? rgba(0xff, 0xff, 0xff, .72f)
+            : rgba(0xff, 0xff, 0xff, .078f);
         fill_rect(row, base_c, radius);
         if (dashboard_surface_.active_sweep) {
             dashboard_surface_.active_sweep->SetStartPoint({row.x, row.cy()});
-            dashboard_surface_.active_sweep->SetEndPoint({row.x + row.w * .78f, row.cy()});
-            dashboard_surface_.active_sweep->SetOpacity(pal_.light ? .92f : 1.f);
+            dashboard_surface_.active_sweep->SetEndPoint({row.x + row.w * .84f, row.cy()});
+            dashboard_surface_.active_sweep->SetOpacity(pal_.light ? .82f : 1.f);
             ctx_->FillRoundedRectangle(D2D1::RoundedRect(
                 D2D1::RectF(row.x, row.y, row.right(), row.bottom()), radius, radius),
                 dashboard_surface_.active_sweep.Get());
@@ -1571,11 +1571,19 @@ void Renderer::draw_detail_track_background(Rect row, float radius, bool current
         }
         if (selected) {
             const Color sel_tint = pal_.light ? pal_.accent : pal_.accent_bright;
-            fill_rect(row, Color{sel_tint.r, sel_tint.g, sel_tint.b, pal_.light ? .045f : .055f}, radius);
+            fill_rect(row, Color{sel_tint.r, sel_tint.g, sel_tint.b, pal_.light ? .045f : .060f}, radius);
         }
-        // Subtle 2.5px vertical accent light-filament anchoring the playing row
+        if (pal_.light) {
+            stroke_rect(row.inset(1.f, 1.f), rgba(0xff, 0xff, 0xff, .92f), std::max(0.f, radius - 1.f), .9f);
+            stroke_rect(row.inset(.5f, .5f), rgba(0x16, 0x1e, 0x30, .075f), radius, .85f);
+        } else {
+            stroke_rect(row.inset(.5f, .5f), rgba(0xff, 0xff, 0xff, .12f), radius, .95f);
+        }
+        // Subtle glowing 2.5px vertical accent light-filament anchoring the playing row
         if (row.h >= 24.f) {
             const Color filament = pal_.light ? pal_.accent : pal_.accent_bright;
+            fill_rect({row.x + .5f, row.y + 8.f, 5.5f, row.h - 16.f},
+                Color{filament.r, filament.g, filament.b, pal_.light ? .18f : .26f}, 2.75f);
             fill_rect({row.x + 2.f, row.y + 10.f, 2.5f, row.h - 20.f}, filament, 1.25f);
         }
         return;
@@ -1586,12 +1594,12 @@ void Renderer::draw_detail_track_background(Rect row, float radius, bool current
         const Color sel_base = pal_.light
             ? lerp_color(pal_.ink_primary, pal_.accent, .22f)
             : rgba(0xff, 0xff, 0xff);
-        fill_rect(row, Color{sel_base.r, sel_base.g, sel_base.b, pal_.light ? .044f : .052f}, radius);
+        fill_rect(row, Color{sel_base.r, sel_base.g, sel_base.b, pal_.light ? .044f : .062f}, radius);
     } else if (hover > .01f) {
         // Effortless borderless hover wash
         const Color tint = pal_.light
             ? rgba(0xff, 0xff, 0xff, .30f * hover)
-            : rgba(0xff, 0xff, 0xff, .035f * hover);
+            : rgba(0xff, 0xff, 0xff, .048f * hover);
         fill_rect(row, tint, radius);
     }
 }

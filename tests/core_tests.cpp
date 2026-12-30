@@ -549,12 +549,12 @@ int main() {
           compact_detail.track_rows.bottom() < compact_detail.dock.y,
           "640x480 Amber detail fits four complete track rows under its compact album header");
     check(compact_detail.gallery_play.x >= compact_detail.stage_meta.x + 112.f &&
-          compact_detail.gallery_play.right() < compact_detail.track_toggle.x &&
-          compact_detail.track_toggle.right() < compact_detail.tracks_expand.x &&
+          compact_detail.track_toggle.empty() &&
+          compact_detail.gallery_play.right() < compact_detail.tracks_expand.x &&
           compact_detail.tracks_expand.right() < compact_detail.album_delete.x &&
           compact_detail.album_delete.bottom() <= compact_detail.stage_art.bottom() &&
           compact_detail.album_delete.right() <= compact_detail.track_header.right(),
-          "compact album metadata and all four header actions have separate space");
+          "compact album metadata and header actions have separate space");
     bool scrollbar_separate = true;
     for (float width : {300.f, 320.f, 640.f, 1050.f, 1440.f}) {
         for (float height : {300.f, 480.f, 700.f, 900.f}) {

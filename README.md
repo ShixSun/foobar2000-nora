@@ -11,7 +11,7 @@ English | [简体中文](README.zh-CN.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#requirements)
 [![License](https://img.shields.io/github/license/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component)
+[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.0.0/Nora-for-foobar2000-1.0.0.fb2k-component)
 [![Download Portable ZIP](https://img.shields.io/badge/Download-Portable%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)
 
 ![Nora for foobar2000 CoverFlow](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
@@ -44,7 +44,7 @@ English | [简体中文](README.zh-CN.md)
 
 ### Standalone Component
 
-1. Download [Nora-for-foobar2000-0.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v0.2.0/Nora-for-foobar2000-0.2.0.fb2k-component).
+1. Download [Nora-for-foobar2000-1.0.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.0.0/Nora-for-foobar2000-1.0.0.fb2k-component).
 2. Open `Preferences > Components > Install...` in foobar2000, load the package, click `Apply`, and restart.
 3. Open Nora in any supported host
    - **Standalone window** — `View > Nora`

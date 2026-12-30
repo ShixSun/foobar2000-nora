@@ -183,7 +183,8 @@ private:
     void bind_swapchain(HWND window, unsigned width, unsigned height, float dpi);
     void paint_frame(const State& state, const Layout& layout, std::vector<Hit>& hits, const ArtworkLookup& artwork);
     void draw_dashboard_focus_ring(const State& state, const std::vector<Hit>& hits);
-    void draw_hero_aura(const std::wstring& key, const Pixels* px, Rect cover, float intensity);
+    void draw_hero_aura(const std::wstring& key, const Pixels* px, Rect cover, float intensity,
+        float radius_scale = .96f, float y_offset_frac = .04f);
     void draw_sleeve_finish(Rect cover, float radius);
     void draw_wall_sleeve_shadow(Rect cover, float radius, float hover = 0.f);
     void draw_glass_capsule(Rect r, float radius, float hover = 0.f, bool pressed = false, bool active = false, float alpha_scale = 1.f);
@@ -433,6 +434,7 @@ private:
         float hover = 0.f;
         bool is_playing = false;
         bool is_coverflow = false;
+        bool is_wall = false;
     };
     struct ViewTabMotion {
         float pos = 1.f;
@@ -523,7 +525,7 @@ private:
         uint32_t wall_fade_key = 0;
         ComPtr<ID2D1LinearGradientBrush> playlist_fade;
         uint32_t playlist_fade_key = 0;
-        std::array<HeroAuraEntry, 6> hero_auras;
+        std::array<HeroAuraEntry, 32> hero_auras;
         uint64_t hero_aura_clock = 0;
         std::wstring hero_blur_key;
         uint64_t hero_blur_rev = 0;
@@ -534,6 +536,11 @@ private:
         ComPtr<ID2D1Bitmap1> cf_backdrop_bmp;
         ComPtr<ID2D1Bitmap1> prev_cf_backdrop_bmp;
         double cf_backdrop_fade_start = -1.0;
+        Color cf_backdrop_top{};
+        bool cf_backdrop_top_valid = false;
+        Color silk_top_canopy{};
+        bool silk_top_valid = false;
+        Color top_seam_color{};
         ComPtr<ID2D1Bitmap1> cf_pattern_bmp;
         unsigned cf_pattern_w = 0;
         unsigned cf_pattern_h = 0;
@@ -816,6 +823,8 @@ private:
         bool lobes_valid = false;
         double lobes_time = -1.0;
         std::array<Color, 4> lobes{};
+        bool canopy_valid = false;
+        Color top_canopy{};
     } color_transition_;
     ThemePalette pal_{};
 };

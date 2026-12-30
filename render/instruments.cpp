@@ -28,17 +28,18 @@ void Renderer::draw_dashboard_instruments(
     auto snap = [scale](float v) { return std::round(v * scale) / scale; };
     const float pixel = 1.f / scale;
 
-    // Swiss hi-fi architectural ink-to-accent filament palette
+    // Translucent crystal-tinted cover-accent palette preserving the signature sleek multi-band silhouette
+    // Light Mode uses vivid translucent jewel-crystal saturation (zero muddy black/charcoal ink in the bar tips)
     const Color primary_tone = pal_.light
-        ? lerp_oklab(pal_.ink_secondary, pal_.accent, .62f)
-        : lerp_oklab(rgba(0xd0, 0xd4, 0xe0), pal_.accent_bright, .58f);
+        ? lerp_oklab(pal_.accent_bright, rgba(0xff, 0xff, 0xff), .22f)
+        : lerp_oklab(pal_.accent, pal_.accent_bright, .38f);
     const Color mid_tone = pal_.light
-        ? lerp_oklab(pal_.ink_primary, pal_.accent, .52f)
-        : lerp_oklab(rgba(0xe8, 0xea, 0xf2), pal_.accent_bright, .44f);
+        ? lerp_oklab(pal_.accent, pal_.accent_bright, .58f)
+        : lerp_oklab(pal_.accent_bright, rgba(0xff, 0xfb, 0xf5), .32f);
     const Color crown_tone = pal_.light
-        ? lerp_oklab(pal_.ink_primary, pal_.accent, .36f)
-        : lerp_oklab(rgba(0xf6, 0xf7, 0xfa), pal_.accent_bright, .24f);
-    const Color hot_tone = pal_.light ? rgba(0xc8, 0x3e, 0x2e) : rgba(0xec, 0x62, 0x4c);
+        ? lerp_oklab(pal_.accent, pal_.accent_bright, .18f)
+        : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .24f);
+    const Color hot_tone = pal_.light ? rgba(0xc8, 0x3e, 0x2e) : rgba(0xf4, 0x72, 0x58);
 
     const bool rebuild = !material.spectrum || !material.spectrum_refl ||
         !material.vu_fill || !material.vu_track || !material.spec_glow ||
@@ -51,41 +52,41 @@ void Renderer::draw_dashboard_instruments(
         material.primary = primary_tone;
         material.peak_col = crown_tone;
 
-        // Silky vertical liquid-light filament gradient (luminous crown -> velvety body -> completely feathered air base)
+        // Per-bar luminous crystal gradient: crisp jewel/pearl tip -> radiant cover accent -> translucent feathered air base
         const D2D1_GRADIENT_STOP fill_stops[] = {
-            {0.f, color(opacity(crown_tone, pal_.light ? .72f : .86f))},
-            {.30f, color(opacity(mid_tone, pal_.light ? .46f : .60f))},
-            {.74f, color(opacity(primary_tone, pal_.light ? .18f : .24f))},
+            {0.f, color(opacity(crown_tone, pal_.light ? .92f : .96f))},
+            {.28f, color(opacity(mid_tone, pal_.light ? .72f : .84f))},
+            {.72f, color(opacity(primary_tone, pal_.light ? .30f : .42f))},
             {1.f, color(opacity(primary_tone, 0.f))}};
         ComPtr<ID2D1GradientStopCollection> coll;
         if (SUCCEEDED(ctx_->CreateGradientStopCollection(fill_stops, 4, &coll)))
             ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {0.f, 1.f}),
                 coll.Get(), &material.spectrum);
 
-        // Crisp bar-aligned darkroom glass floor reflection gradient
+        // Delicate bar-aligned frosted glass floor reflection gradient
         const D2D1_GRADIENT_STOP refl_stops[] = {
-            {0.f, color(opacity(mid_tone, pal_.light ? .08f : .12f))},
-            {.46f, color(opacity(primary_tone, pal_.light ? .024f : .036f))},
+            {0.f, color(opacity(mid_tone, pal_.light ? .08f : .16f))},
+            {.46f, color(opacity(primary_tone, pal_.light ? .024f : .045f))},
             {1.f, color(opacity(primary_tone, 0.f))}};
         coll.Reset();
         if (SUCCEEDED(ctx_->CreateGradientStopCollection(refl_stops, 3, &coll)))
             ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {0.f, 1.f}),
                 coll.Get(), &material.spectrum_refl);
 
-        // Whisper-soft stereo filament gradient fading gracefully from left ambient air into peak glow
+        // Sleek crystal stereo filament gradient fading gracefully from left ambient air into clean bright tip
         const D2D1_GRADIENT_STOP vu_stops[] = {
-            {0.f, color(opacity(primary_tone, pal_.light ? .24f : .28f))},
-            {.25f, color(opacity(primary_tone, pal_.light ? .66f : .70f))},
-            {.75f, color(opacity(mid_tone, pal_.light ? .88f : .92f))},
-            {.92f, color(opacity(crown_tone, pal_.light ? .94f : .98f))},
-            {1.f, color(opacity(hot_tone, pal_.light ? .90f : .94f))}};
+            {0.f, color(opacity(primary_tone, pal_.light ? .28f : .34f))},
+            {.26f, color(opacity(primary_tone, pal_.light ? .72f : .78f))},
+            {.74f, color(opacity(mid_tone, pal_.light ? .92f : .94f))},
+            {.92f, color(opacity(crown_tone, pal_.light ? .96f : .99f))},
+            {1.f, color(opacity(hot_tone, pal_.light ? .92f : .96f))}};
         coll.Reset();
         if (SUCCEEDED(ctx_->CreateGradientStopCollection(vu_stops, 5, &coll)))
             ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {1.f, 0.f}),
                 coll.Get(), &material.vu_fill);
 
         // Horizontal feathered stereo track dissolving cleanly at both left and right ends
-        const float trk_a = pal_.light ? .055f : .075f;
+        const float trk_a = pal_.light ? .055f : .085f;
         const D2D1_GRADIENT_STOP trk_stops[] = {
             {0.00f, color(opacity(pal_.ink_primary, 0.f))},
             {0.10f, color(opacity(pal_.ink_primary, trk_a))},
@@ -96,11 +97,11 @@ void Renderer::draw_dashboard_instruments(
             ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {1.f, 0.f}),
                 coll.Get(), &material.vu_track);
 
-        // Feather-soft unclipped atmospheric bloom rising smoothly from spectrum without forming any bounding box
+        // Clean radiant atmospheric bloom rising softly from the spectrum base
         const D2D1_GRADIENT_STOP glow_stops[] = {
-            {0.f, color(opacity(primary_tone, pal_.light ? .075f : .145f))},
-            {.38f, color(opacity(mid_tone, pal_.light ? .038f : .072f))},
-            {.72f, color(opacity(primary_tone, pal_.light ? .012f : .024f))},
+            {0.f, color(opacity(mid_tone, pal_.light ? .085f : .19f))},
+            {.40f, color(opacity(primary_tone, pal_.light ? .040f : .088f))},
+            {.74f, color(opacity(primary_tone, pal_.light ? .012f : .026f))},
             {1.f, color(opacity(primary_tone, 0.f))}};
         coll.Reset();
         if (SUCCEEDED(ctx_->CreateGradientStopCollection(glow_stops, 4, &coll)))
@@ -109,7 +110,7 @@ void Renderer::draw_dashboard_instruments(
     }
 
     // -------------------------------------------------------------------------
-    // 1. Sculpted Hi-Fi Capsule Spectrum Analyzer + Smooth Ballistic Peak Pills
+    // 1. Original Sculpted Multi-Band Capsule Spectrum + Crisp Stardust Peaks
     // -------------------------------------------------------------------------
     if (has_spec) {
         const float top_y = snap(plot.y + (has_vu ? std::clamp(plot.h * .08f, 6.f, 12.f) : 6.f));
@@ -123,7 +124,6 @@ void Renderer::draw_dashboard_instruments(
         const float bar_w = std::max(pixel * 1.9f, snap(std::clamp(pitch * .44f, 2.0f, 3.2f)));
         const float start_x = left_x + (pitch - bar_w) * .5f;
         const float bar_r = bar_w * .5f;
-        const float cap_h = std::max(pixel * 1.8f, 2.0f);
 
         auto resample = [&](const std::array<float, AudioVisualState::band_count>& src, int b) {
             const float u = bands > 1 ? static_cast<float>(b) / static_cast<float>(bands - 1) : 0.f;
@@ -154,7 +154,7 @@ void Renderer::draw_dashboard_instruments(
             raw_levels[static_cast<size_t>(b)] = v;
             audio_peaks[static_cast<size_t>(b)] = pk;
         }
-        // Subtle 3-tap spatial smoothing + wide bell-shaped edge taper so the spectrum dissolves naturally into open air
+        // Signature 3-tap smoothing + wide bell-shaped edge taper so the spectrum dissolves gracefully into open air
         std::array<float, 64> edge_alphas{};
         for (int b = 0; b < bands; ++b) {
             const float prev_l = raw_levels[static_cast<size_t>(std::max(0, b - 1))];
@@ -180,7 +180,6 @@ void Renderer::draw_dashboard_instruments(
         }
         avg_energy /= static_cast<float>(std::max(1, bands));
 
-        // Unclipped organic rising spectral aura breathing smoothly upward into the lyrics air (zero rectangular clip edge!)
         if (material.spec_glow && (avg_energy > .001f || snapshot_mode_)) {
             const float glow_cx = energy_w_sum > 1e-4f
                 ? std::clamp(energy_x_sum / energy_w_sum, left_x + active_w * .22f, left_x + active_w * .78f)
@@ -202,11 +201,6 @@ void Renderer::draw_dashboard_instruments(
             : 0.0;
         spec_peak_time_ = visual_time_;
 
-        // Anchor vertical gradients across full spectrum dynamic range so louder bands visibly brighten
-        if (material.spectrum) {
-            material.spectrum->SetStartPoint({0.f, top_y});
-            material.spectrum->SetEndPoint({0.f, base_y});
-        }
         const float max_refl = has_vu ? 7.5f : 14.f;
         if (material.spectrum_refl) {
             material.spectrum_refl->SetStartPoint({0.f, base_y + pixel});
@@ -221,7 +215,6 @@ void Renderer::draw_dashboard_instruments(
             float& peak = spec_peaks_[static_cast<size_t>(b)];
             float& hold = spec_hold_[static_cast<size_t>(b)];
             if (paused_freeze) {
-                // Freeze pre-pause spectrum peaks cleanly in place
                 if (!std::isfinite(peak)) peak = incoming_peak;
             } else if (snapshot_mode_ || reduced_motion_) {
                 peak = incoming_peak;
@@ -244,21 +237,18 @@ void Renderer::draw_dashboard_instruments(
                 const float by = snap(base_y - h);
                 const float r = std::min(bar_r, h * .48f);
                 if (material.spectrum) {
-                    material.spectrum->SetOpacity(ea);
+                    // Dynamic per-bar crystal gradient: blends bar top with full range so every column catches luminous top light
+                    const float grad_top = by * .68f + top_y * .32f;
+                    material.spectrum->SetStartPoint({0.f, grad_top});
+                    material.spectrum->SetEndPoint({0.f, base_y});
+                    material.spectrum->SetOpacity(ea * (.74f + .26f * std::clamp(level * 1.4f, 0.f, 1.f)));
                     ctx_->FillRoundedRectangle(
                         D2D1::RoundedRect(D2D1::RectF(bx, by, bx + bar_w, base_y), r, r),
                         material.spectrum.Get());
                 } else {
                     fill_rect({bx, by, bar_w, base_y - by}, opacity(primary_tone, ea), r);
                 }
-                // Soft inner filament sheen along the upper core of tall bars
-                if (h >= 16.f && bar_w >= 2.2f) {
-                    const float core_w = std::max(pixel, bar_w * .32f);
-                    const float core_h = std::min(h * .44f, 26.f);
-                    fill_rect({bx + (bar_w - core_w) * .5f, by + r * .7f, core_w, core_h},
-                        opacity(pal_.light ? rgba(0xff, 0xff, 0xff) : crown_tone, (pal_.light ? .20f : .24f) * ea), core_w * .5f);
-                }
-                // Crisp bar-aligned darkroom glass-deck reflection (dark mode only)
+                // Delicate bar-aligned glass-deck reflection (dark mode only)
                 if (material.spectrum_refl && h >= 4.f && !pal_.light) {
                     material.spectrum_refl->SetOpacity(ea);
                     const float rh = std::min(max_refl, h * .18f);
@@ -267,7 +257,7 @@ void Renderer::draw_dashboard_instruments(
                 }
             }
 
-            // Velvety floating spark peak-hold dot gliding smoothly above active columns (never a harsh ceiling dash)
+            // Crisp floating stardust peak-hold micro-dot (original delicate geometry with clean crystal luminescence)
             if (!std::isfinite(peak)) peak = 0.f;
             if (peak > .05f && (playing_active || paused_freeze || snapshot_mode_ || peak > level + .020f)) {
                 const float bar_top = h > 0.f ? (base_y - h) : base_y;
@@ -275,15 +265,14 @@ void Renderer::draw_dashboard_instruments(
                 const float max_py = std::max(top_y, bar_top - dot_h - 2.f);
                 const float py = std::clamp(snap(base_y - peak * active_h - dot_h - 3.5f), top_y, max_py);
                 if (py < base_y - 5.f) {
-                    const float pk_a = std::clamp(.26f + peak * .34f, 0.f, .60f) * ea;
-                    fill_rect({bx + .20f, py, std::max(1.4f, bar_w - .4f), dot_h}, opacity(crown_tone, pk_a), dot_h * .5f);
+                    const float pk_a = std::clamp(.42f + peak * .44f, 0.f, .86f) * ea;
+                    fill_rect({bx + .20f, py, std::max(1.4f, bar_w - .4f), dot_h},
+                        opacity(crown_tone, pk_a), dot_h * .5f);
                 }
             }
         }
         if (material.spectrum) material.spectrum->SetOpacity(1.f);
         if (material.spectrum_refl) material.spectrum_refl->SetOpacity(1.f);
-
-        // Spectrum rises organically out of the glass card with zero dividing horizon bar
     }
 
     if (!has_vu) return;
@@ -374,8 +363,8 @@ void Renderer::draw_dashboard_instruments(
         const float fill_w = std::clamp(levels[ch], 0.f, 1.f) * bar_w;
         if (fill_w > 1.f) {
             if (!pal_.light && fill_w > 6.f) {
-                fill_rect({bar_x + fill_w - 6.f, ry - 1.2f, 8.f, bar_h + 2.4f},
-                    opacity(primary_tone, .18f), 2.0f);
+                fill_rect({bar_x + fill_w - 5.f, ry - 1.f, 6.f, bar_h + 2.f},
+                    opacity(crown_tone, .22f), 1.8f);
             }
             if (material.vu_fill) {
                 ctx_->FillRoundedRectangle(

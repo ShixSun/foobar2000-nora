@@ -802,12 +802,17 @@ void NativeView::sync_dwm_caption(bool reset) {
 
     ThemePalette pal = resolve_theme_palette(state_);
     Color cap;
-    if (state_.amber_dashboard && renderer_.caption_tint_light() == pal.light) {
+    if (state_.amber_dashboard) {
+        // Wait for the renderer to paint the new theme before pushing DWM caption tint (eliminates light/dark switch top flash & mismatch)
+        if (renderer_.caption_tint_light() != pal.light) {
+            dwm_synced_ = false;
+            return;
+        }
         cap = renderer_.caption_tint();
     } else {
         cap = lerp_color(pal.bg_canvas, state_.fluid.current[0], pal.light ? 0.14f : 0.22f);
     }
-    Color border = lerp_color(cap, pal.ink_primary, pal.light ? 0.11f : 0.14f);
+    Color border = lerp_color(cap, pal.ink_primary, pal.light ? 0.08f : 0.09f);
     auto to_u8 = [](float v) -> BYTE {
         return static_cast<BYTE>(std::clamp(static_cast<int>(std::lround(v * 255.f)), 0, 255));
     };
@@ -826,15 +831,25 @@ void NativeView::sync_dwm_caption(bool reset) {
     const ULONGLONG now_tick = GetTickCount64();
     const bool mode_changed = !dwm_synced_ || is_dark != last_dwm_dark_ || txt_ref != last_dwm_text_;
     const bool color_changed = cap_ref != last_dwm_caption_;
-    const bool due = !renderer_.is_animating() || (now_tick - last_dwm_tick_ >= 24) || chan_delta(cap_ref, last_dwm_caption_) >= 2;
+    const int delta = chan_delta(cap_ref, last_dwm_caption_);
+    const bool due = !renderer_.is_animating() || (now_tick - last_dwm_tick_ >= 16) || delta >= 1;
     if (mode_changed || (color_changed && due)) {
         BOOL dark_val = is_dark ? TRUE : FALSE;
+        if (mode_changed) {
+            // Reset custom caption color before flipping Win11 immersive dark mode so titlebar chrome & icons cleanly re-theme
+            COLORREF def_col = kDwmDefaultColor;
+            s_dwm_set(root, kDwmCaptionColor, &def_col, sizeof(def_col));
+        }
         s_dwm_set(root, kDwmUseDarkMode, &dark_val, sizeof(dark_val));
         s_dwm_set(root, kDwmBorderColor, &border_ref, sizeof(border_ref));
         s_dwm_set(root, kDwmCaptionColor, &cap_ref, sizeof(cap_ref));
         s_dwm_set(root, kDwmTextColor, &txt_ref, sizeof(txt_ref));
         if (mode_changed) {
-            RedrawWindow(root, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+            SetWindowPos(root, nullptr, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            RedrawWindow(root, nullptr, nullptr, RDW_FRAME);
+        } else if (delta >= 6) {
+            RedrawWindow(root, nullptr, nullptr, RDW_FRAME);
         }
         last_dwm_caption_ = cap_ref;
         last_dwm_text_ = txt_ref;

@@ -1446,11 +1446,11 @@ void populate_palette_tokens(ThemePalette& p) {
     p.specular_edge = p.light ? with_alpha(p.surface_base, 0.78f) : with_alpha(p.ink_primary, 0.12f);
     p.focus_ring = with_alpha(p.accent, p.light ? 0.88f : 0.85f);
 
-    p.lyric_near_alpha = 0.68f;
-    p.lyric_mid_alpha = 0.52f;
-    p.lyric_far_alpha = 0.38f;
-    p.lyric_trans_near_alpha = 0.62f;
-    p.lyric_trans_far_alpha = 0.44f;
+    p.lyric_near_alpha = 0.62f;
+    p.lyric_mid_alpha = 0.42f;
+    p.lyric_far_alpha = 0.26f;
+    p.lyric_trans_near_alpha = 0.54f;
+    p.lyric_trans_far_alpha = 0.34f;
 
     p.viz_hi_alpha = 0.80f;
     p.viz_mid_alpha = 0.62f;
@@ -1477,53 +1477,64 @@ void apply_cover_harmony(ThemePalette& p, const std::array<Color, 4>& mesh) {
     const float h = colorful ? best.h : 1.28f; // neutral warm-stone fallback angle when monochrome
     const float src_C = colorful ? best.C : 0.f;
 
-    // Perceptually uniform OKLCH accent & highlight across all hues (vivid yet refined across light and dark)
+    // Perceptually uniform OKLCH accent & highlight across all hues (luminous atmospheric richness across light and dark)
     if (!colorful) {
-        p.accent = p.light ? rgba(0x4a, 0x45, 0x3e) : rgba(0xe2, 0xdf, 0xd8);
-        p.accent_bright = p.light ? rgba(0x36, 0x32, 0x2c) : rgba(0xf4, 0xf2, 0xee);
+        p.accent = p.light ? rgba(0x4a, 0x45, 0x3e) : rgba(0xe0, 0xce, 0xb8);
+        p.accent_bright = p.light ? rgba(0x36, 0x32, 0x2c) : rgba(0xf6, 0xec, 0xde);
     } else if (p.light) {
-        const float acc_C = std::clamp(src_C * 0.96f, 0.095f, 0.155f);
-        p.accent = oklch_to_srgb(0.465f, acc_C, h, 1.f);
-        p.accent_bright = oklch_to_srgb(0.575f, std::min(0.165f, acc_C * 1.04f), h, 1.f);
+        const bool green_band = (h >= 1.80f && h <= 3.18f);
+        const float h_light = (h >= 1.80f && h <= 2.85f) ? (2.66f + (h - 1.80f) * 0.28f) : h;
+        const float acc_C = green_band
+            ? std::clamp(src_C * 0.94f, 0.095f, 0.135f)
+            : std::clamp(src_C * 1.08f, 0.108f, 0.172f);
+        p.accent = oklch_to_srgb(0.465f, acc_C, h_light, 1.f);
+        p.accent_bright = oklch_to_srgb(0.595f, std::min(0.185f, acc_C * 1.08f), h_light, 1.f);
     } else {
-        const float acc_C = std::clamp(src_C * 0.98f, 0.095f, 0.158f);
-        p.accent = oklch_to_srgb(0.765f, acc_C, h, 1.f);
-        p.accent_bright = oklch_to_srgb(0.865f, std::clamp(acc_C * 0.88f, 0.088f, 0.145f), h, 1.f);
+        // Refine harsh yellow-green hues gently toward gamut-safe translucent mint-emerald for dark-mode glass & spectrum polish
+        const bool green_band = (h >= 1.80f && h <= 3.18f);
+        const float h_dark = (h >= 1.80f && h <= 2.85f) ? (2.68f + (h - 1.80f) * 0.28f) : h;
+        const float acc_C = green_band
+            ? std::clamp(src_C * 0.86f, 0.088f, 0.116f)
+            : std::clamp(src_C * 1.10f, 0.108f, 0.168f);
+        p.accent = oklch_to_srgb(0.765f, acc_C, h_dark, 1.f);
+        p.accent_bright = oklch_to_srgb(0.870f, std::clamp(acc_C * 0.88f, 0.088f, 0.145f), h_dark, 1.f);
     }
 
     if (p.light) {
-        // Crisp cool-neutral architectural alabaster skeleton with whisper of cover temperature
-        const float nh = 4.45f;
-        p.bg_canvas = lerp_oklab(oklch_to_srgb(0.968f, 0.004f, nh, 1.f),
-            oklch_to_srgb(0.968f, 0.010f, h, 1.f), colorful ? 0.28f : 0.f);
-        p.surface_base = oklch_to_srgb(0.994f, 0.002f, nh, 1.f);
-        p.ink_primary = oklch_to_srgb(0.165f, 0.006f, nh, 1.f);
-        p.ink_secondary = oklch_to_srgb(0.385f, 0.006f, nh, 1.f);
-        p.ink_muted = oklch_to_srgb(0.535f, 0.005f, nh, 1.f);
-        p.play_bg_top = rgba(0x22, 0x24, 0x2b, 1.f);
-        p.play_bg_bot = rgba(0x13, 0x15, 0x1a, 1.f);
+        // Airy luminous porcelain-alabaster daylight skeleton with crisp cool-neutral clarity & cover-tinted jewel controls
+        const float nh = 4.52f;
+        const float h_play = (h >= 1.80f && h <= 2.85f) ? (2.66f + (h - 1.80f) * 0.28f) : h;
+        const float play_C = colorful ? std::clamp(src_C * 0.42f, 0.024f, 0.058f) : 0.010f;
+        p.bg_canvas = lerp_oklab(oklch_to_srgb(0.974f, 0.005f, nh, 1.f),
+            oklch_to_srgb(0.970f, 0.012f, h_play, 1.f), colorful ? 0.24f : 0.f);
+        p.surface_base = oklch_to_srgb(0.996f, 0.002f, nh, 1.f);
+        p.ink_primary = oklch_to_srgb(0.162f, 0.008f, nh, 1.f);
+        p.ink_secondary = oklch_to_srgb(0.382f, 0.008f, nh, 1.f);
+        p.ink_muted = oklch_to_srgb(0.530f, 0.006f, nh, 1.f);
+        p.play_bg_top = oklch_to_srgb(0.245f, play_C, colorful ? h_play : nh, 1.f);
+        p.play_bg_bot = oklch_to_srgb(0.172f, play_C * 0.85f, colorful ? h_play : nh, 1.f);
         p.play_ink = rgba(0xff, 0xff, 0xff, 1.f);
-        p.dock_tint = with_alpha(rgba(0xff, 0xff, 0xff), 0.78f);
-        p.sidebar_tint = with_alpha(p.bg_canvas, 0.76f);
-        p.pop_tint = with_alpha(rgba(0xfd, 0xfd, 0xff), 0.94f);
-        p.drawer_tint = with_alpha(rgba(0xfc, 0xfc, 0xfe), 0.97f);
+        p.dock_tint = with_alpha(rgba(0xff, 0xff, 0xff), 0.80f);
+        p.sidebar_tint = with_alpha(p.bg_canvas, 0.72f);
+        p.pop_tint = with_alpha(rgba(0xff, 0xff, 0xff), 0.94f);
+        p.drawer_tint = with_alpha(rgba(0xfd, 0xfe, 0xff), 0.97f);
     } else {
-        // Sleek cool-neutral titanium-obsidian skeleton with restrained cover depth
-        const float nh = 4.55f;
-        p.bg_canvas = lerp_oklab(oklch_to_srgb(0.082f, 0.008f, nh, 1.f),
-            oklch_to_srgb(0.082f, 0.016f, h, 1.f), colorful ? 0.30f : 0.f);
-        p.surface_base = lerp_oklab(oklch_to_srgb(0.148f, 0.009f, nh, 1.f),
-            oklch_to_srgb(0.148f, 0.016f, h, 1.f), colorful ? 0.25f : 0.f);
-        p.ink_primary = oklch_to_srgb(0.972f, 0.004f, nh, 1.f);
-        p.ink_secondary = oklch_to_srgb(0.840f, 0.007f, nh, 1.f);
-        p.ink_muted = oklch_to_srgb(0.665f, 0.008f, nh, 1.f);
-        p.play_bg_top = rgba(0xf7, 0xf8, 0xfb, 1.f);
-        p.play_bg_bot = rgba(0xe4, 0xe6, 0xed, 1.f);
+        // Deep sapphire-obsidian atmospheric stage skeleton infused with cover hue
+        const float nh = 4.62f;
+        p.bg_canvas = lerp_oklab(oklch_to_srgb(0.095f, 0.016f, nh, 1.f),
+            oklch_to_srgb(0.105f, 0.028f, h, 1.f), colorful ? 0.44f : 0.12f);
+        p.surface_base = lerp_oklab(oklch_to_srgb(0.155f, 0.014f, nh, 1.f),
+            oklch_to_srgb(0.162f, 0.024f, h, 1.f), colorful ? 0.34f : 0.10f);
+        p.ink_primary = oklch_to_srgb(0.980f, 0.004f, nh, 1.f);
+        p.ink_secondary = oklch_to_srgb(0.848f, 0.007f, nh, 1.f);
+        p.ink_muted = oklch_to_srgb(0.675f, 0.008f, nh, 1.f);
+        p.play_bg_top = rgba(0xf9, 0xfa, 0xfd, 1.f);
+        p.play_bg_bot = rgba(0xe8, 0xea, 0xf1, 1.f);
         p.play_ink = rgba(0x11, 0x13, 0x18, 1.f);
-        p.dock_tint = with_alpha(rgba(0x15, 0x17, 0x1e), 0.82f);
-        p.sidebar_tint = with_alpha(p.bg_canvas, 0.78f);
-        p.pop_tint = with_alpha(rgba(0x17, 0x19, 0x21), 0.93f);
-        p.drawer_tint = with_alpha(rgba(0x15, 0x17, 0x1e), 0.97f);
+        p.dock_tint = with_alpha(rgba(0x14, 0x16, 0x20), 0.72f);
+        p.sidebar_tint = with_alpha(p.bg_canvas, 0.74f);
+        p.pop_tint = with_alpha(rgba(0x16, 0x18, 0x24), 0.90f);
+        p.drawer_tint = with_alpha(rgba(0x14, 0x16, 0x22), 0.95f);
     }
 
     // WCAG 2.1 perceptual contrast guard: guarantees readable accent & ink across extreme covers (neon yellow/cyan/blue, pure white/black)
@@ -1602,39 +1613,29 @@ ThemePalette resolve_theme_palette(const State& state) {
         state.palette_cache_album_count == state.albums.size() &&
         state.palette_cache_key == state.playback.album_key;
     if (cache_valid) {
-        if (state.palette_cache_playing_idx < state.albums.size()) {
+        if (!state.playback.album_key.empty() && state.palette_cache_playing_idx < state.albums.size()) {
             const auto& cand = state.albums[state.palette_cache_playing_idx];
             if (cand.has_custom_mesh) color_alb = &cand;
         }
-        if (!color_alb && state.palette_cache_first_mesh_idx < state.albums.size() &&
-            state.albums[state.palette_cache_first_mesh_idx].has_custom_mesh) {
-            color_alb = &state.albums[state.palette_cache_first_mesh_idx];
-        }
     }
-    if (!cache_valid || !color_alb) {
+    if (!cache_valid || (!state.playback.album_key.empty() && !color_alb)) {
         size_t playing_idx = SIZE_MAX;
-        size_t first_mesh_idx = SIZE_MAX;
-        for (size_t i = 0; i < state.albums.size(); ++i) {
-            const auto& candidate = state.albums[i];
-            if (!state.playback.album_key.empty() && playing_idx == SIZE_MAX &&
-                candidate.key == state.playback.album_key) {
-                playing_idx = i;
+        if (!state.playback.album_key.empty()) {
+            for (size_t i = 0; i < state.albums.size(); ++i) {
+                if (state.albums[i].key == state.playback.album_key) {
+                    playing_idx = i;
+                    break;
+                }
             }
-            if (candidate.has_custom_mesh && first_mesh_idx == SIZE_MAX) {
-                first_mesh_idx = i;
-            }
-            if (playing_idx != SIZE_MAX && first_mesh_idx != SIZE_MAX) break;
         }
         state.palette_cache_rev = state.catalog_revision;
         state.palette_cache_albums = state.albums.data();
         state.palette_cache_album_count = state.albums.size();
         state.palette_cache_key = state.playback.album_key;
         state.palette_cache_playing_idx = playing_idx;
-        state.palette_cache_first_mesh_idx = first_mesh_idx;
+        state.palette_cache_first_mesh_idx = SIZE_MAX;
         if (playing_idx < state.albums.size() && state.albums[playing_idx].has_custom_mesh) {
             color_alb = &state.albums[playing_idx];
-        } else if (first_mesh_idx < state.albums.size()) {
-            color_alb = &state.albums[first_mesh_idx];
         }
     }
     if (active_theme == ThemeId::silver_fog) {
@@ -3277,28 +3278,29 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     layout.search_btn = {};
     const float set_sz = 34.f;
     const float set_y = full_left
-        ? std::min(sidebar_height - 12.f - set_sz, dock_y + 23.f - set_sz * .5f)
-        : std::max(152.f, sidebar_height - 10.f - set_sz);
+        ? std::min(sidebar_height - 22.f - set_sz, dock_y + 23.f - set_sz * .5f)
+        : std::max(152.f, sidebar_height - 23.f - set_sz);
     if (layout.rail) {
-        const float cx = (left_width - 4.f) * .5f;
+        // Keep collapsed rail icons rock-steady at x=28 while the drawer glides open/closed (zero sideways drift)
+        const float cx = 28.f;
         layout.playlist_global_bar = {0.f, 0.f, left_width, 136.f};
-        layout.sidebar_toggle = {cx - 17.f, 16.f, 34.f, 34.f};
-        layout.search_btn = {cx - 17.f, 56.f, 34.f, 34.f};
-        layout.playlist_add_btn = {cx - 17.f, 96.f, 34.f, 34.f};
-        layout.playlist_favorites = {cx - 17.f, 144.f, 34.f, 34.f};
-        layout.playlist_header = {cx - 12.f, 184.f, 24.f, 4.f};
+        layout.sidebar_toggle = {cx - 17.f, 19.f, 34.f, 34.f};
+        layout.search_btn = {cx - 17.f, 60.f, 34.f, 34.f};
+        layout.playlist_add_btn = {cx - 17.f, 100.f, 34.f, 34.f};
+        layout.playlist_favorites = {cx - 17.f, 146.f, 34.f, 34.f};
+        layout.playlist_header = {cx - 12.f, 186.f, 24.f, 4.f};
         if (!focus_lyrics && sidebar_height >= 240.f) {
             layout.dock_settings = {cx - 17.f, set_y, set_sz, set_sz};
         }
         const float footer_top = !layout.dock_settings.empty() ? layout.dock_settings.y : (sidebar_height - 6.f);
         const float rows_bottom = layout.dock_settings.empty() ? (sidebar_height - 16.f) : (footer_top - 10.f);
-        layout.playlist_rows = {4.f, 192.f, left_width - 10.f, std::max(0.f, rows_bottom - 192.f)};
+        layout.playlist_rows = {4.f, 194.f, std::min(50.f, left_width - 10.f), std::max(0.f, rows_bottom - 194.f)};
     } else {
-        // Left Sidebar Header: [|< 播放列表] collapse toggle + [Search] [+] global/create icons; footer anchors [Settings]
+        // Left Expanded Architectural Edge Drawer (flush left/top/bottom, distinct from the floating Right Lyrics Card)
         layout.playlist_global_bar = {0.f, 0.f, left_width, 54.f};
-        layout.playlist_add_btn = {left_width - 14.f - 30.f, 17.f, 30.f, 30.f};
-        layout.search_btn = {layout.playlist_add_btn.x - 6.f - 30.f, 17.f, 30.f, 30.f};
-        layout.sidebar_toggle = {14.f, 16.f, std::max(60.f, layout.search_btn.x - 18.f), 32.f};
+        layout.playlist_add_btn = {left_width - 14.f - 30.f, 19.f, 30.f, 30.f};
+        layout.search_btn = {layout.playlist_add_btn.x - 5.f - 30.f, 19.f, 30.f, 30.f};
+        layout.sidebar_toggle = {14.f, 19.f, std::max(60.f, layout.search_btn.x - 18.f), 32.f};
         layout.playlist_favorites = {14.f, 58.f, left_width - 28.f, 36.f};
         layout.playlist_header = {16.f, 100.f, left_width - 32.f, 4.f};
         if (!focus_lyrics && sidebar_height >= 200.f) {
@@ -3327,16 +3329,16 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
         float right_cursor = layout.main_header.right();
         if (can_right && !show_right_panel && !layout.lyrics_show_btn.empty()) {
             // Reserve space + subtle divider gap before the fixed right-corner lyrics expand button
-            right_cursor = std::min(right_cursor, layout.lyrics_show_btn.x - 18.f);
+            right_cursor = std::min(right_cursor, layout.lyrics_show_btn.x - 24.f);
         }
         if (!tracks_view && !state.favorites_view && right_cursor - chip_sz >= layout.main_header.x + 48.f) {
             layout.view_tabs = {right_cursor - chip_sz, layout.main_header.y, chip_sz, chip_sz};
             if (wall) layout.view_gallery = layout.view_tabs;
             else layout.view_overview = layout.view_tabs;
-            float next_x = layout.view_tabs.x - (chip_sz + 8.f);
+            float next_x = layout.view_tabs.x - (chip_sz + 12.f);
             if (wall && next_x >= layout.main_header.x + 84.f) {
                 layout.wall_sort_btn = {next_x, layout.main_header.y, chip_sz, chip_sz};
-                next_x -= (chip_sz + 8.f);
+                next_x -= (chip_sz + 12.f);
             }
             if (next_x >= layout.main_header.x + 84.f) {
                 layout.wall_import_btn = {next_x, layout.main_header.y, chip_sz, chip_sz};
@@ -3422,19 +3424,18 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
                 : 0.f;
             const float meta_x = layout.stage_art.right() + vinyl_peek + 24.f;
             const float meta_w = std::max(240.f, detail_right - meta_x);
-            const float btn_h = 38.f;
+            const float btn_h = 34.f;
             const float act_y = layout.stage_art.bottom() - btn_h;
             layout.stage_meta = {meta_x, hero_y, meta_w, cover_sz};
 
-            const float gap = 10.f;
-            const float play_w = meta_w >= 250.f ? 126.f : btn_h;
-            const float shuf_w = meta_w >= 336.f ? 94.f : btn_h;
-            const float enq_w = btn_h;
-            const float del_w = 36.f;
+            const float gap = 6.f;
+            const float play_w = meta_w >= 250.f ? 92.f : btn_h;
+            const float shuf_w = meta_w >= 336.f ? 78.f : btn_h;
+            const float del_w = 34.f;
             layout.gallery_play = {meta_x, act_y, play_w, btn_h};
             layout.tracks_expand = {layout.gallery_play.right() + gap, act_y, shuf_w, btn_h};
-            layout.track_toggle = {layout.tracks_expand.right() + gap, act_y, enq_w, btn_h};
-            const float del_x = std::max(layout.track_toggle.right() + 10.f, layout.stage_meta.right() - del_w);
+            layout.track_toggle = {};
+            const float del_x = std::max(layout.tracks_expand.right() + 10.f, layout.stage_meta.right() - del_w);
             if (del_x + del_w <= layout.stage_meta.right() + .5f) {
                 layout.album_delete = {del_x, act_y + (btn_h - del_w) * .5f, del_w, del_w};
             }
@@ -3463,36 +3464,33 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
                     constexpr float meta_min = 112.f;
                     constexpr float labeled_play_width = 92.f;
                     const float button_step = button_size + button_gap;
-                    const int actions = std::clamp(static_cast<int>((meta_w - meta_min) / button_step), 1, 4);
+                    const int actions = std::clamp(static_cast<int>((meta_w - meta_min) / button_step), 1, 3);
                     const float play_w = meta_w >= meta_min + actions * button_step + labeled_play_width - button_size
                         ? labeled_play_width : button_size;
                     const float act_x = detail_right - play_w - (actions - 1) * button_step;
                     const float act_y = layout.stage_art.cy() - button_size * .5f;
                     layout.stage_meta = {meta_x, layout.stage_art.y, meta_w, size};
                     layout.gallery_play = {act_x, act_y, play_w, button_size};
-                    if (actions >= 2) layout.track_toggle = {layout.gallery_play.right() + button_gap, act_y, button_size, button_size};
-                    if (actions >= 3) layout.tracks_expand = {layout.track_toggle.right() + button_gap, act_y, button_size, button_size};
-                    if (actions == 4) layout.album_delete = {layout.tracks_expand.right() + button_gap, act_y, button_size, button_size};
+                    layout.track_toggle = {};
+                    if (actions >= 2) layout.tracks_expand = {layout.gallery_play.right() + button_gap, act_y, button_size, button_size};
+                    if (actions == 3) layout.album_delete = {layout.tracks_expand.right() + button_gap, act_y, button_size, button_size};
                 } else {
-                    const float btn_h = size >= 156.f ? 38.f : (size >= 118.f ? 36.f : 32.f);
+                    const float btn_h = size >= 156.f ? 34.f : (size >= 118.f ? 32.f : 30.f);
                     const float min_act_offset = meta_w < 220.f ? 62.f : (size >= 156.f ? 136.f : 86.f);
                     const float act_y = std::max(layout.stage_art.y + min_act_offset, layout.stage_art.bottom() - btn_h);
                     layout.stage_meta = {meta_x, layout.stage_art.y, meta_w, std::max(size, (act_y + btn_h) - layout.stage_art.y)};
-                    const float play_w = meta_w >= 170.f ? (btn_h >= 38.f ? 116.f : 98.f) : btn_h;
-                    const float shuf_w = (hero_mode && meta_w >= 310.f) ? 88.f : btn_h;
-                    const float gap = 10.f;
+                    const float play_w = meta_w >= 170.f ? (btn_h >= 34.f ? 88.f : 82.f) : btn_h;
+                    const float shuf_w = (hero_mode && meta_w >= 310.f) ? 76.f : btn_h;
+                    const float gap = 6.f;
                     layout.gallery_play = {meta_x, act_y, play_w, btn_h};
+                    layout.track_toggle = {};
                     float ax = layout.gallery_play.right() + gap;
                     if (meta_w >= play_w + gap + shuf_w) {
                         layout.tracks_expand = {ax, act_y, shuf_w, btn_h};
                         ax = layout.tracks_expand.right() + gap;
                     }
-                    if (ax + btn_h <= layout.stage_meta.right() + .5f) {
-                        layout.track_toggle = {ax, act_y, btn_h, btn_h};
-                        ax = layout.track_toggle.right() + gap;
-                    }
                     if (!layout.tracks_expand.empty() && ax + btn_h <= layout.stage_meta.right() + .5f) {
-                        const float del_w = hero_mode ? 36.f : btn_h;
+                        const float del_w = hero_mode ? 34.f : btn_h;
                         const float del_x = hero_mode
                             ? std::max(ax + 6.f, layout.stage_meta.right() - del_w)
                             : ax;
@@ -3537,7 +3535,7 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             const float caption_gap = 28.f;
             const float caption_h = 76.f;
             const float act_gap = 12.f;
-            const float act_h = 38.f;
+            const float act_h = 34.f;
             const float dots_pad = 34.f;
             const float total_below = caption_gap + caption_h + act_gap + act_h + dots_pad;
             const float size = std::round(std::min({456.f, cf.w * .47f, cf.h * .615f, cf.h - total_below}));
@@ -3547,9 +3545,9 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             layout.gallery_art = {cf.cx() - size * .5f, y, size, size};
             layout.gallery_caption = {cf.x + 32.f, layout.gallery_art.bottom() + caption_gap, cf.w - 64.f, caption_h};
             const float act_y = layout.gallery_caption.bottom() + act_gap;
-            const float play_w = 122.f;
-            const float tracks_w = 100.f;
-            const float act_sep = 12.f;
+            const float play_w = 88.f;
+            const float tracks_w = 76.f;
+            const float act_sep = 6.f;
             const float bar_w = play_w + act_sep + tracks_w;
             const float bar_x = cf.cx() - bar_w * .5f;
             layout.gallery_play = {bar_x, act_y, play_w, act_h};
@@ -3576,16 +3574,16 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             layout.track_toggle = {};
             layout.gallery_now_playing = {};
             if (cf.w >= 300.f) {
-                const float play_w = 96.f;
-                const float exp_w = 36.f;
-                const float nav_w = 34.f;
-                const float g = 8.f;
+                const float play_w = 80.f;
+                const float exp_w = 34.f;
+                const float nav_w = 32.f;
+                const float g = 5.f;
                 const float total = nav_w + g + play_w + g + exp_w + g + nav_w;
                 float x = cf.cx() - total * .5f;
-                layout.album_prev = {x, controls_y + 1.f, nav_w, 34.f}; x += nav_w + g;
-                layout.gallery_play = {x, controls_y, play_w, 36.f}; x += play_w + g;
-                layout.tracks_expand = {x, controls_y, exp_w, 36.f}; x += exp_w + g;
-                layout.album_next = {x, controls_y + 1.f, nav_w, 34.f};
+                layout.album_prev = {x, controls_y + 1.f, nav_w, 32.f}; x += nav_w + g;
+                layout.gallery_play = {x, controls_y, play_w, 34.f}; x += play_w + g;
+                layout.tracks_expand = {x, controls_y, exp_w, 34.f}; x += exp_w + g;
+                layout.album_next = {x, controls_y + 1.f, nav_w, 32.f};
             } else {
                 const float play_w = 38.f;
                 const float exp_w = 34.f;
@@ -3863,7 +3861,7 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     const float pl_sb_w = layout.rail ? 2.5f : 3.5f;
     const float pl_sb_x = drawer_mode
         ? (layout.playlist_panel.right() - 8.f)
-        : (layout.rail ? (layout.playlist_panel.right() - 8.5f) : (layout.playlist_panel.right() - 11.5f));
+        : (layout.rail ? (layout.playlist_panel.right() - 8.5f) : (layout.playlist_panel.right() - 9.5f));
     const float pl_sb_pad = layout.playlist_rows.h >= 24.f ? 4.f : 0.f;
     layout.playlist_scrollbar = {pl_sb_x, layout.playlist_rows.y + pl_sb_pad, pl_sb_w,
         std::max(0.f, layout.playlist_rows.h - pl_sb_pad * 2.f)};

@@ -253,6 +253,7 @@ void Renderer::invalidate_artwork(const std::wstring& key) {
     if (dashboard_surface_.cf_backdrop_key == key) {
         dashboard_surface_.cf_backdrop_key.clear();
         dashboard_surface_.cf_backdrop_bmp.Reset();
+        dashboard_surface_.cf_backdrop_top_valid = false;
     }
 }
 
@@ -1384,9 +1385,9 @@ ID2D1Bitmap1* Renderer::get_coverflow_card(
         }
     }
 
-    // Refined optical mirror reflection (25% of card height) — crisp glossy reflection that fades cleanly BEFORE caption text
+    // Silky soft-focus optical mirror reflection (26% of card height) — fades cleanly before caption text
     const float margin = kCoverFlowCardMargin;
-    const float ref_h = reflection ? std::round(card_h * 0.25f) : 0.f;
+    const float ref_h = reflection ? std::round(card_h * 0.26f) : 0.f;
     const float total_w = card_w + margin * 2.f;
     const float total_h = card_h + ref_h + margin * 2.f;
     const unsigned bw = std::max(4u, static_cast<unsigned>(std::ceil(total_w * tex_dpi / 96.f)));
@@ -1480,13 +1481,13 @@ ID2D1Bitmap1* Renderer::get_coverflow_card(
     if (reflection && ref_h >= 8.f) {
 
         const float ref_y = face.bottom() + 0.5f;
-        const float ref_top = pal_.light ? 0.30f : 0.54f;
+        const float ref_top = pal_.light ? 0.30f : 0.42f;
         D2D1_GRADIENT_STOP vstops[6] = {
             {0.00f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top)},
-            {0.18f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.54f)},
-            {0.44f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.20f)},
-            {0.72f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.048f)},
-            {0.90f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.008f)},
+            {0.18f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.52f)},
+            {0.44f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.18f)},
+            {0.72f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.040f)},
+            {0.90f, D2D1::ColorF(1.f, 1.f, 1.f, ref_top * 0.006f)},
             {1.00f, D2D1::ColorF(1.f, 1.f, 1.f, 0.00f)},
         };
         ComPtr<ID2D1GradientStopCollection> vcoll;
@@ -1522,7 +1523,7 @@ ID2D1Bitmap1* Renderer::get_coverflow_card(
             nullptr);
         if (ref_src && scratch_blur_fx_) {
             scratch_blur_fx_->SetInput(0, ref_src.Get());
-            scratch_blur_fx_->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, 1.35f);
+            scratch_blur_fx_->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, 3.6f);
             scratch_blur_fx_->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_SOFT);
             scratch_blur_fx_->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED);
             scratch_->DrawImage(scratch_blur_fx_.Get(), D2D1::Point2F(face.x, ref_y));
@@ -1612,77 +1613,13 @@ ID2D1Bitmap1* Renderer::get_coverflow_card(
                                   scratch_solid_.Get(), 1.f);
         }
 
-        // Restrained physical cardboard spine wrap & crease fold on left edge of LP jacket
-        {
-            const float spine_x = face.x + face.w * 0.036f;
-            D2D1_GRADIENT_STOP wstops[4] = {
-                {0.00f, D2D1::ColorF(1.f, 1.f, 1.f, pal_.light ? 0.11f : 0.060f)},
-                {0.28f, D2D1::ColorF(0.f, 0.f, 0.f, 0.00f)},
-                {0.78f, D2D1::ColorF(0.f, 0.f, 0.f, pal_.light ? 0.05f : 0.11f)},
-                {1.00f, D2D1::ColorF(0.f, 0.f, 0.f, pal_.light ? 0.13f : 0.25f)},
-            };
-            ComPtr<ID2D1GradientStopCollection> wcoll;
-            ComPtr<ID2D1LinearGradientBrush> wbrush;
-            if (SUCCEEDED(scratch_->CreateGradientStopCollection(wstops, 4, &wcoll)) &&
-                SUCCEEDED(scratch_->CreateLinearGradientBrush(
-                    D2D1::LinearGradientBrushProperties(D2D1::Point2F(face.x, 0.f), D2D1::Point2F(spine_x, 0.f)),
-                    wcoll.Get(), &wbrush))) {
-                scratch_->FillRectangle(D2D1::RectF(face.x, face.y, spine_x, face.bottom()), wbrush.Get());
-            }
-
-            const float groove_a = pal_.light ? 0.17f : 0.36f;
-            D2D1_GRADIENT_STOP gstops[4] = {
-                {0.00f, D2D1::ColorF(0.f, 0.f, 0.f, 0.00f)},
-                {0.05f, D2D1::ColorF(0.f, 0.f, 0.f, groove_a)},
-                {0.95f, D2D1::ColorF(0.f, 0.f, 0.f, groove_a)},
-                {1.00f, D2D1::ColorF(0.f, 0.f, 0.f, 0.00f)},
-            };
-            ComPtr<ID2D1GradientStopCollection> gcoll;
-            ComPtr<ID2D1LinearGradientBrush> gbrush;
-            if (SUCCEEDED(scratch_->CreateGradientStopCollection(gstops, 4, &gcoll)) &&
-                SUCCEEDED(scratch_->CreateLinearGradientBrush(
-                    D2D1::LinearGradientBrushProperties(D2D1::Point2F(0.f, face.y), D2D1::Point2F(0.f, face.bottom())),
-                    gcoll.Get(), &gbrush))) {
-                scratch_->FillRectangle(D2D1::RectF(spine_x, face.y, spine_x + 1.8f, face.bottom()), gbrush.Get());
-            }
-
-            const float ridge_a = pal_.light ? 0.18f : 0.105f;
-            D2D1_GRADIENT_STOP hstops[4] = {
-                {0.00f, D2D1::ColorF(1.f, 0.99f, 0.96f, 0.00f)},
-                {0.06f, D2D1::ColorF(1.f, 0.99f, 0.96f, ridge_a)},
-                {0.94f, D2D1::ColorF(1.f, 0.99f, 0.96f, ridge_a * 0.72f)},
-                {1.00f, D2D1::ColorF(1.f, 0.99f, 0.96f, 0.00f)},
-            };
-            ComPtr<ID2D1GradientStopCollection> hcoll;
-            ComPtr<ID2D1LinearGradientBrush> hbrush;
-            if (SUCCEEDED(scratch_->CreateGradientStopCollection(hstops, 4, &hcoll)) &&
-                SUCCEEDED(scratch_->CreateLinearGradientBrush(
-                    D2D1::LinearGradientBrushProperties(D2D1::Point2F(0.f, face.y), D2D1::Point2F(0.f, face.bottom())),
-                    hcoll.Get(), &hbrush))) {
-                scratch_->FillRectangle(D2D1::RectF(spine_x + 1.8f, face.y, spine_x + 3.2f, face.bottom()), hbrush.Get());
-            }
-
-            D2D1_GRADIENT_STOP fstops[2] = {
-                {0.00f, D2D1::ColorF(1.f, 0.99f, 0.96f, pal_.light ? 0.050f : 0.028f)},
-                {1.00f, D2D1::ColorF(1.f, 0.99f, 0.96f, 0.00f)},
-            };
-            ComPtr<ID2D1GradientStopCollection> fcoll;
-            ComPtr<ID2D1LinearGradientBrush> fbrush;
-            if (SUCCEEDED(scratch_->CreateGradientStopCollection(fstops, 2, &fcoll)) &&
-                SUCCEEDED(scratch_->CreateLinearGradientBrush(
-                    D2D1::LinearGradientBrushProperties(D2D1::Point2F(spine_x + 3.2f, 0.f), D2D1::Point2F(spine_x + 8.5f, 0.f)),
-                    fcoll.Get(), &fbrush))) {
-                scratch_->FillRectangle(D2D1::RectF(spine_x + 3.2f, face.y, spine_x + 8.5f, face.bottom()), fbrush.Get());
-            }
-        }
-
-        // Overhead diagonal satin laminate sheen + subtle museum-glass specular sweep
+        // Pure, clean museum-grade matte sleeve finish (no artificial white spine stripe)
         {
             D2D1_GRADIENT_STOP sstops[4] = {
-                {0.00f, D2D1::ColorF(1.f, 0.995f, 0.98f, pal_.light ? 0.19f : 0.145f)},
-                {0.26f, D2D1::ColorF(1.f, 0.995f, 0.98f, pal_.light ? 0.055f : 0.042f)},
-                {0.52f, D2D1::ColorF(1.f, 1.f, 1.f, 0.00f)},
-                {1.00f, D2D1::ColorF(0.f, 0.f, 0.f, pal_.light ? 0.025f : 0.085f)},
+                {0.00f, D2D1::ColorF(1.f, 0.995f, 0.985f, pal_.light ? 0.075f : 0.065f)},
+                {0.26f, D2D1::ColorF(1.f, 0.995f, 0.985f, pal_.light ? 0.020f : 0.018f)},
+                {0.54f, D2D1::ColorF(1.f, 1.f, 1.f, 0.00f)},
+                {1.00f, D2D1::ColorF(0.f, 0.f, 0.f, pal_.light ? 0.018f : 0.055f)},
             };
             ComPtr<ID2D1GradientStopCollection> scoll;
             ComPtr<ID2D1LinearGradientBrush> sbrush;
@@ -1694,12 +1631,12 @@ ID2D1Bitmap1* Renderer::get_coverflow_card(
             }
         }
 
-        // Delicate feathered top & dual-side chamfer bevels (sculpted LP jacket edges under 3D perspective)
+        // Whisper-delicate top & dual-side chamfer bevels (crisp sleeve definition under 3D perspective)
         {
             D2D1_GRADIENT_STOP tstops[4] = {
                 {0.00f, D2D1::ColorF(1.f, 0.99f, 0.97f, 0.00f)},
-                {0.15f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.48f : 0.34f)},
-                {0.85f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.48f : 0.34f)},
+                {0.15f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.34f : 0.24f)},
+                {0.85f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.34f : 0.24f)},
                 {1.00f, D2D1::ColorF(1.f, 0.99f, 0.97f, 0.00f)},
             };
             ComPtr<ID2D1GradientStopCollection> tcoll;
@@ -1708,25 +1645,25 @@ ID2D1Bitmap1* Renderer::get_coverflow_card(
                 SUCCEEDED(scratch_->CreateLinearGradientBrush(
                     D2D1::LinearGradientBrushProperties(D2D1::Point2F(face.x, 0.f), D2D1::Point2F(face.right(), 0.f)),
                     tcoll.Get(), &tbrush))) {
-                scratch_->FillRectangle(D2D1::RectF(face.x, face.y, face.right(), face.y + 2.0f), tbrush.Get());
+                scratch_->FillRectangle(D2D1::RectF(face.x, face.y, face.right(), face.y + 1.6f), tbrush.Get());
             }
             D2D1_GRADIENT_STOP tslope[2] = {
-                {0.00f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.13f : 0.095f)},
+                {0.00f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.065f : 0.048f)},
                 {1.00f, D2D1::ColorF(1.f, 0.99f, 0.97f, 0.00f)},
             };
             ComPtr<ID2D1GradientStopCollection> tscoll;
             ComPtr<ID2D1LinearGradientBrush> tsbrush;
             if (SUCCEEDED(scratch_->CreateGradientStopCollection(tslope, 2, &tscoll)) &&
                 SUCCEEDED(scratch_->CreateLinearGradientBrush(
-                    D2D1::LinearGradientBrushProperties(D2D1::Point2F(0.f, face.y + 2.0f), D2D1::Point2F(0.f, face.y + 7.5f)),
+                    D2D1::LinearGradientBrushProperties(D2D1::Point2F(0.f, face.y + 1.6f), D2D1::Point2F(0.f, face.y + 6.0f)),
                     tscoll.Get(), &tsbrush))) {
-                scratch_->FillRectangle(D2D1::RectF(face.x, face.y + 2.0f, face.right(), face.y + 7.5f), tsbrush.Get());
+                scratch_->FillRectangle(D2D1::RectF(face.x, face.y + 1.6f, face.right(), face.y + 6.0f), tsbrush.Get());
             }
 
             D2D1_GRADIENT_STOP sbstops[4] = {
                 {0.00f, D2D1::ColorF(1.f, 0.99f, 0.97f, 0.00f)},
-                {0.12f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.30f : 0.22f)},
-                {0.76f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.14f : 0.11f)},
+                {0.12f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.20f : 0.14f)},
+                {0.76f, D2D1::ColorF(1.f, 0.99f, 0.97f, pal_.light ? 0.09f : 0.07f)},
                 {1.00f, D2D1::ColorF(1.f, 0.99f, 0.97f, 0.00f)},
             };
             ComPtr<ID2D1GradientStopCollection> sbcoll;
