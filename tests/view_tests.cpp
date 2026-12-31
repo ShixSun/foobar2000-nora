@@ -2637,14 +2637,47 @@ int main() {
                   "search filter chip hit targets are active");
             ns.search_open = false;
 
-            // Empty playlist dual onboarding buttons (Add Folder + Add Files)
-            State empty_s = ns;
-            empty_s.albums.clear();
-            empty_s.albums_changed();
-            nv.renderer().snapshot({}, 1440, 900, empty_s, {}, 96.f, &nhits);
-            check(std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::browse_add_folder; }) &&
-                  std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::browse_add_files; }),
-                  "empty playlist exposes both Add Folder and Add Files buttons");
+            // Empty playlist dual onboarding buttons (Add Folder + Add Files) in both Album Wall and CoverFlow modes
+            for (AlbumMode empty_mode : {AlbumMode::grid, AlbumMode::coverflow}) {
+                State empty_s = ns;
+                empty_s.albums.clear();
+                empty_s.albums_changed();
+                empty_s.album_mode = empty_mode;
+                empty_s.depth = Depth::albums;
+                nv.renderer().snapshot({}, 1440, 900, empty_s, {}, 96.f, &nhits);
+                const auto folder_hit = std::find_if(nhits.begin(), nhits.end(), [](const Hit& h) {
+                    return h.command == Command::browse_add_folder && h.index == 0u;
+                });
+                const auto files_hit = std::find_if(nhits.begin(), nhits.end(), [](const Hit& h) {
+                    return h.command == Command::browse_add_files && h.rect.y > 100.f;
+                });
+                check(folder_hit != nhits.end() && files_hit != nhits.end() &&
+                      folder_hit->rect.x > 200.f && folder_hit->rect.y > 100.f &&
+                      files_hit->rect.x > 200.f && files_hit->rect.y > 100.f,
+                      "empty playlist exposes centered Add Folder and Add Files buttons across view modes");
+            }
+
+            // External drag-over stage highlight and sidebar playlist targeting render cleanly in expanded and rail modes
+            {
+                State drag_s = ns;
+                drag_s.external_drag_over = true;
+                drag_s.external_drag_playlist = -1;
+                nv.renderer().snapshot({}, 1440, 900, drag_s, {}, 96.f, &nhits);
+                const bool stage_ok = !nhits.empty();
+                drag_s.external_drag_playlist = 0;
+                nv.renderer().snapshot({}, 1440, 900, drag_s, {}, 96.f, &nhits);
+                const bool pl_ok = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) {
+                    return h.command == Command::select_playlist && h.index == 0u;
+                });
+                drag_s.sidebar_collapsed = true;
+                drag_s.sidebar_progress = 0.f;
+                nv.renderer().snapshot({}, 1440, 900, drag_s, {}, 96.f, &nhits);
+                const bool rail_ok = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) {
+                    return h.command == Command::select_playlist && h.index == 0u;
+                });
+                check(stage_ok && pl_ok && rail_ok,
+                      "external drag-over feedback renders cleanly on stage, expanded playlist row, and rail token");
+            }
 
             // Rapid Focus Lyrics <-> Dashboard <-> Wall <-> Detail animated transitions settle cleanly
             ns.reduced_motion = false;

@@ -1183,7 +1183,9 @@ private:
         static constexpr GUID kCuiStatusPaneCmd = {0x6ffa8da6, 0x05cd, 0x403e, {0xa4, 0x87, 0x7e, 0x57, 0x2b, 0xb0, 0xc3, 0x20}};
         static constexpr GUID kCuiLightModeCmd = {0x18f3f46b, 0xb2ad, 0x49b0, {0xa9, 0x78, 0x62, 0x07, 0xc0, 0xd1, 0x35, 0x5b}};
         static constexpr GUID kCuiDarkModeCmd = {0x39913e3f, 0xab8e, 0x4678, {0x86, 0x16, 0x59, 0x99, 0x73, 0x6f, 0xe9, 0xe0}};
+        static constexpr GUID kCuiSystemModeCmd = {0x4da59c73, 0x185b, 0x4553, {0x86, 0xa1, 0x1c, 0xa6, 0xba, 0xa9, 0x7c, 0x17}};
         const bool want_dark = std::filesystem::exists(dir_ / "bootstrap-cui-dark");
+        const bool want_light = std::filesystem::exists(dir_ / "bootstrap-cui-light");
 
         auto push_u32 = [](std::vector<uint8_t>& out, uint32_t v) {
             for (int b = 0; b < 4; ++b) out.push_back(static_cast<uint8_t>((v >> (b * 8)) & 0xFF));
@@ -1231,8 +1233,9 @@ private:
             }
         }
 
-        // Apply official Columns UI mainmenu commands to hide status bar/pane and set Light/Dark mode
-        const GUID target_mode_cmd = want_dark ? kCuiDarkModeCmd : kCuiLightModeCmd;
+        // Apply official Columns UI mainmenu commands to hide status bar/pane and follow Windows color mode by default
+        const GUID target_mode_cmd = want_dark ? kCuiDarkModeCmd
+            : want_light ? kCuiLightModeCmd : kCuiSystemModeCmd;
         service_enum_t<mainmenu_commands> e;
         service_ptr_t<mainmenu_commands> mc;
         while (e.next(mc)) {

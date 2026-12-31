@@ -40,7 +40,8 @@ public:
         return index == 0 ? primary : nullptr;
     }
     virtual void execute(Command command, size_t index, float value, State& state, HWND parent, POINT screen_anchor) = 0;
-    virtual void import_paths(const std::vector<std::filesystem::path>& paths, State& state, HWND parent) = 0;
+    virtual void import_paths(const std::vector<std::filesystem::path>& paths, State& state, HWND parent,
+                              size_t target_playlist = SIZE_MAX) = 0;
     virtual bool is_real_host() const { return false; }
 };
 

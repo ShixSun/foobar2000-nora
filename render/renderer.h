@@ -76,6 +76,7 @@ enum class Icon : uint8_t {
     sort,
     trash,
     list,
+    folder,
 };
 
 struct GlassStyle {

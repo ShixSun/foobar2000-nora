@@ -11,8 +11,8 @@ English | [简体中文](README.zh-CN.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#requirements)
 [![License](https://img.shields.io/github/license/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.0.0/Nora-for-foobar2000-1.0.0.fb2k-component)
-[![Download Portable ZIP](https://img.shields.io/badge/Download-Portable%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)
+[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component)
+[![Download Bundle ZIP](https://img.shields.io/badge/Download-foobar2000--Nora%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-Nora.zip)
 
 ![Nora for foobar2000 CoverFlow](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
 
@@ -20,10 +20,10 @@ English | [简体中文](README.zh-CN.md)
 
 ## Screenshots
 
-![CoverFlow Expanded, Track Details, and Album Wall](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
+![Track Details, Stage Lyrics, and Album Wall](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
 <p align="center">
-  <a href="docs/images/coverflow-expanded-main.jpg">CoverFlow (Expanded)</a> |
+  <a href="docs/images/coverflow-main.jpg">CoverFlow</a> |
   <a href="docs/images/track-detail-main.jpg">Track Details</a> |
   <a href="docs/images/album-wall-main.jpg">Album Wall</a> |
   <a href="docs/images/stage-lyrics-main.jpg">Stage Lyrics</a>
@@ -46,7 +46,7 @@ English | [简体中文](README.zh-CN.md)
 
 ### Standalone Component
 
-1. Download [Nora-for-foobar2000-1.0.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.0.0/Nora-for-foobar2000-1.0.0.fb2k-component).
+1. Download [Nora-for-foobar2000-1.1.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component).
 2. Open `Preferences > Components > Install...` in foobar2000, load the package, click `Apply`, and restart.
 3. Open Nora in any supported host
    - **Standalone window** — `View > Nora`
@@ -56,7 +56,7 @@ English | [简体中文](README.zh-CN.md)
 
 ### Portable Bundle
 
-Download [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip), extract to any writable folder, and run `foobar2000.exe`. Pre-configured with a seamless Columns UI layout, 4-source ESLyric searchers, and minimize-to-tray on close (right-click the tray icon to exit).
+Download [foobar2000-Nora.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-Nora.zip), extract to any writable folder, and run `foobar2000.exe`. Pre-configured with a seamless Columns UI layout, 4-source ESLyric searchers, and minimize-to-tray on close (right-click the tray icon to exit).
 
 ## Requirements
 

@@ -1395,7 +1395,7 @@ public:
         }
     }
 
-    void import_paths(const std::vector<std::filesystem::path>&, State&, HWND) override {}
+    void import_paths(const std::vector<std::filesystem::path>&, State&, HWND, size_t = SIZE_MAX) override {}
 
 private:
     void sync_favorite_list(State& state) {

@@ -1560,6 +1560,7 @@ int main() {
         }
         {
             State sys_theme;
+            check(sys_theme.amber_options.theme == AmberTheme::system, "default appearance follows Windows system color mode");
             sys_theme.amber_dashboard = true;
             sys_theme.amber_options.theme = AmberTheme::system;
             sys_theme.amber_options_mask = 1u;

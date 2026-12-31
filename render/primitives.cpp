@@ -760,22 +760,61 @@ void Renderer::draw_liquid_glass(Rect r, const GlassStyle& style, const State& s
                          3.f, (style.heavy_pop ? .18f : .12f) * shadow_scale);
     }
 
-    // Dashboard mode: real cropped backdrop blur for heavy popovers (queue/volume/signal chain) when scene_bitmap_ is ready
+    // Dashboard mode: unified Liquid Ambient Glass for heavy popovers (queue/volume/signal chain/search/toast)
     if (state.amber_dashboard) {
         const Color base = style.tint.a > 0.01f ? style.tint : pal_.pop_tint;
         const bool blurred = style.heavy_pop && draw_frosted_backdrop(
-            r, rad, std::max(16.f, style.blur), pal_.light ? 1.18f : 1.24f, pal_.light ? 0.025f : 0.012f);
-        const Color pop_bg{base.r, base.g, base.b, blurred ? (pal_.light ? .78f : .78f) : (pal_.light ? .92f : .88f)};
+            r, rad, std::max(22.f, style.blur), pal_.light ? 1.34f : 1.50f, pal_.light ? 0.032f : 0.044f);
+        const Color pop_bg{base.r, base.g, base.b, blurred ? (pal_.light ? .74f : .62f) : (pal_.light ? .92f : .86f)};
+        const auto rr = D2D1::RoundedRect(D2D1::RectF(r.x, r.y, r.right(), r.bottom()), rad, rad);
         fill_rect(r, pop_bg, rad);
-        if (r.w > rad * 2.f + 12.f) {
-            fill_rect({r.x + rad, r.y + .75f, r.w - rad * 2.f, 1.f},
-                pal_.light ? rgba(0xff, 0xff, 0xff, .86f) : rgba(0xff, 0xff, 0xff, .16f));
+        if (dashboard_surface_.dock_gloss) {
+            dashboard_surface_.dock_gloss->SetStartPoint({0.f, r.y});
+            dashboard_surface_.dock_gloss->SetEndPoint({0.f, r.bottom()});
+            dashboard_surface_.dock_gloss->SetOpacity(pal_.light ? .72f : .80f);
+            ctx_->FillRoundedRectangle(rr, dashboard_surface_.dock_gloss.Get());
+            dashboard_surface_.dock_gloss->SetOpacity(1.f);
         }
-        const Color rim_base = pal_.light
-            ? pal_.ink_primary
-            : lerp_color(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .18f);
-        const Color pop_rim{rim_base.r, rim_base.g, rim_base.b, pal_.light ? .09f : .16f};
-        stroke_rect(r.inset(.5f, .5f), pop_rim, rad, 1.f);
+        if (style.heavy_pop && r.w > 24.f && r.h > 24.f) {
+            const Rect inner = r.inset(1.3f, 1.3f);
+            const float inner_r = std::max(0.f, rad - 1.3f);
+            stroke_rect(inner,
+                pal_.light ? rgba(0xff, 0xff, 0xff, .38f) : rgba(0xff, 0xff, 0xff, .055f),
+                inner_r, .85f);
+        }
+        if (dashboard_surface_.dock_rim) {
+            dashboard_surface_.dock_rim->SetStartPoint({r.x, r.y});
+            dashboard_surface_.dock_rim->SetEndPoint({r.right(), r.bottom()});
+            const Rect rim = r.inset(.5f, .5f);
+            ctx_->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(rim.x, rim.y, rim.right(), rim.bottom()), rad, rad),
+                dashboard_surface_.dock_rim.Get(), 1.f);
+        } else {
+            const Color rim_base = pal_.light
+                ? pal_.ink_primary
+                : lerp_color(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .18f);
+            const Color pop_rim{rim_base.r, rim_base.g, rim_base.b, pal_.light ? .09f : .16f};
+            stroke_rect(r.inset(.5f, .5f), pop_rim, rad, 1.f);
+        }
+        if (r.w > rad * 2.f + 12.f) {
+            const float sx0 = r.x + rad * .72f;
+            const float sx1 = r.right() - rad * .72f;
+            if (dashboard_surface_.dock_sheen) {
+                dashboard_surface_.dock_sheen->SetStartPoint({sx0, r.y + .9f});
+                dashboard_surface_.dock_sheen->SetEndPoint({sx1, r.y + .9f});
+                ctx_->FillRectangle(D2D1::RectF(sx0, r.y + .55f, sx1, r.y + 1.55f), dashboard_surface_.dock_sheen.Get());
+            } else {
+                fill_rect({sx0, r.y + .75f, sx1 - sx0, 1.f},
+                    pal_.light ? rgba(0xff, 0xff, 0xff, .86f) : rgba(0xff, 0xff, 0xff, .16f));
+            }
+            if (style.heavy_pop && dashboard_surface_.dock_caustic && sx1 > sx0 + 24.f) {
+                dashboard_surface_.dock_caustic->SetStartPoint({sx0, r.bottom() - 1.2f});
+                dashboard_surface_.dock_caustic->SetEndPoint({sx1, r.bottom() - 1.2f});
+                dashboard_surface_.dock_caustic->SetOpacity(.78f);
+                ctx_->FillRectangle(D2D1::RectF(sx0, r.bottom() - 2.0f, sx1, r.bottom() - .55f),
+                    dashboard_surface_.dock_caustic.Get());
+                dashboard_surface_.dock_caustic->SetOpacity(1.f);
+            }
+        }
         return;
     }
 
@@ -1526,6 +1565,27 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         draw_line(8.8f, 7.2f, 19.2f, 7.2f, color, 1.65f);
         draw_line(8.8f, 12.0f, 19.2f, 12.0f, color, 1.65f);
         draw_line(8.8f, 16.8f, 15.8f, 16.8f, color, 1.65f);
+        break;
+    }
+    case Icon::folder: {
+        // Clean rounded folder glyph for importing music directories
+        auto* body = cached_path(0u, [](ID2D1GeometrySink* k) {
+            k->BeginFigure(D2D1::Point2F(3.4f, 7.2f), D2D1_FIGURE_BEGIN_FILLED);
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.4f, 5.4f), D2D1::Point2F(5.2f, 5.4f)));
+            k->AddLine(D2D1::Point2F(9.1f, 5.4f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(10.1f, 5.4f), D2D1::Point2F(10.7f, 6.2f)));
+            k->AddLine(D2D1::Point2F(11.6f, 7.4f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(12.0f, 7.9f), D2D1::Point2F(12.8f, 7.9f)));
+            k->AddLine(D2D1::Point2F(18.8f, 7.9f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.6f, 7.9f), D2D1::Point2F(20.6f, 9.7f)));
+            k->AddLine(D2D1::Point2F(20.6f, 16.8f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.6f, 18.6f), D2D1::Point2F(18.8f, 18.6f)));
+            k->AddLine(D2D1::Point2F(5.2f, 18.6f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.4f, 18.6f), D2D1::Point2F(3.4f, 16.8f)));
+            k->EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+        fill_geo(body, Color{color.r, color.g, color.b, color.a * .12f});
+        stroke_geo(body, 1.65f);
         break;
     }
     default:

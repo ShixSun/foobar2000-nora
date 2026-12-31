@@ -180,14 +180,14 @@ void Renderer::draw_dashboard_instruments(
         }
         avg_energy /= static_cast<float>(std::max(1, bands));
 
-        if (material.spec_glow && (avg_energy > .001f || snapshot_mode_)) {
+        if (material.spec_glow && avg_energy > .001f) {
             const float glow_cx = energy_w_sum > 1e-4f
                 ? std::clamp(energy_x_sum / energy_w_sum, left_x + active_w * .22f, left_x + active_w * .78f)
                 : plot.cx();
             const float glow_cy = base_y - active_h * .36f;
             const float rx = active_w * .68f;
             const float ry = active_h * 1.15f;
-            const float fade_in = snapshot_mode_ ? 1.f : std::clamp(avg_energy / .04f, 0.f, 1.f);
+            const float fade_in = std::clamp(avg_energy / .04f, 0.f, 1.f);
             material.spec_glow->SetCenter({glow_cx, glow_cy});
             material.spec_glow->SetRadiusX(rx);
             material.spec_glow->SetRadiusY(ry);

@@ -76,6 +76,11 @@ private:
     std::vector<Hit> keyboard_targets() const;
     void on_char(wchar_t ch);
     void on_drop_files(HDROP drop);
+    void update_external_drag(POINTL pt_screen);
+    void clear_external_drag();
+    bool handle_external_drop(IDataObject* data, POINTL pt_screen);
+    void revoke_drag_drop();
+    class DropTarget;
 
     void open_album(size_t album_index, bool auto_play);
     void back_to_albums();
@@ -187,6 +192,9 @@ private:
     bool amber_mini_active_ = false;
     std::shared_ptr<int> lifetime_ = std::make_shared<int>(0);
     Microsoft::WRL::ComPtr<ITaskbarList3> taskbar_;
+    Microsoft::WRL::ComPtr<DropTarget> drop_target_;
+    bool ole_initialized_ = false;
+    bool drag_drop_registered_ = false;
     UINT taskbar_created_msg_ = 0;
     bool taskbar_buttons_added_ = false;
     bool taskbar_playing_icon_ = false;

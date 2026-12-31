@@ -27,48 +27,30 @@ void Renderer::draw_coverflow(const State& state, const Layout& layout, std::vec
         return;
     }
 
-    // Legacy gallery floor. The dashboard gives covers a clean backdrop.
+    // Legacy gallery floor glow without a hard horizontal divider line.
     if (!state.amber_dashboard) {
         float horizon_y = layout.cf_center_card.bottom() - 2.f;
         Rect floor{layout.stage_left + layout.stage_width * 0.06f, horizon_y,
                    layout.stage_width * 0.88f, 78.f};
-        if (!cf_floor_brush_ || !cf_horizon_brush_ || cf_floor_light_ != pal_.light) {
+        if (!cf_floor_brush_ || cf_floor_light_ != pal_.light) {
             cf_floor_brush_.Reset();
             cf_horizon_brush_.Reset();
             cf_floor_light_ = pal_.light;
             Color sheen_c = lerp_color(rgba(255, 255, 255), pal_.accent, .45f);
             D2D1_GRADIENT_STOP stops[] = {
-                {0.f, D2D1::ColorF(sheen_c.r, sheen_c.g, sheen_c.b, pal_.light ? .075f : .11f)},
+                {0.f, D2D1::ColorF(sheen_c.r, sheen_c.g, sheen_c.b, pal_.light ? .060f : .085f)},
                 {1.f, D2D1::ColorF(sheen_c.r, sheen_c.g, sheen_c.b, 0.f)},
             };
             ComPtr<ID2D1GradientStopCollection> collection;
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(stops, 2, &collection)))
                 ctx_->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties({0, 0}, {0, 0}, 1.f, 1.f), collection.Get(), &cf_floor_brush_);
-            D2D1_GRADIENT_STOP horizon[] = {
-                {0.f, D2D1::ColorF(sheen_c.r, sheen_c.g, sheen_c.b, 0.f)},
-                {.5f, D2D1::ColorF(sheen_c.r, sheen_c.g, sheen_c.b, pal_.light ? .09f : .13f)},
-                {1.f, D2D1::ColorF(sheen_c.r, sheen_c.g, sheen_c.b, 0.f)},
-            };
-            collection.Reset();
-            if (SUCCEEDED(ctx_->CreateGradientStopCollection(horizon, 3, &collection)))
-                ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({0, 0}, {1, 1}), collection.Get(), &cf_horizon_brush_);
-
         }
         if (cf_floor_brush_) {
+            const float ry = floor.h * .94f;
             cf_floor_brush_->SetCenter({floor.cx(), floor.y});
             cf_floor_brush_->SetRadiusX(floor.w * .46f);
-            cf_floor_brush_->SetRadiusY(floor.h * .94f);
-            ctx_->FillRectangle(D2D1::RectF(floor.x, floor.y, floor.right(), floor.bottom()), cf_floor_brush_.Get());
-        }
-
-        // Subtle horizontal specular reflection seam along the stage horizon
-        float line_w = std::min(layout.stage_width * 0.72f, 760.f);
-        if (cf_horizon_brush_) {
-            cf_horizon_brush_->SetStartPoint({layout.stage_cx - line_w * .5f, horizon_y});
-            cf_horizon_brush_->SetEndPoint({layout.stage_cx + line_w * .5f, horizon_y});
-            ctx_->FillRectangle(D2D1::RectF(layout.stage_cx - line_w * 0.5f, horizon_y,
-                                            layout.stage_cx + line_w * 0.5f, horizon_y + 1.f),
-                                cf_horizon_brush_.Get());
+            cf_floor_brush_->SetRadiusY(ry);
+            ctx_->FillRectangle(D2D1::RectF(floor.x, floor.y - ry, floor.right(), floor.bottom()), cf_floor_brush_.Get());
         }
     }
 

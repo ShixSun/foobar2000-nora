@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- Added OLE external file/folder drag-and-drop hover feedback with direct sidebar playlist targeting across expanded rows and collapsed rail tokens
+- Unified Queue, Volume, Signal Path, Search, and Toast popovers with Liquid Ambient Glass backdrop blur, skylight gloss, and Fresnel bevel rims
+- Removed the CoverFlow horizontal horizon divider and separated Play/Pause, Tracks, and Shuffle actions into independent Liquid Glass pills
+- Refined Stage Lyrics by removing the spectrum baseline and harmonizing resting corner button capsules across Light and Dark modes
+- Default startup appearance now follows Windows system Light/Dark color mode automatically across both standalone component and portable bundle
+- Streamlined first-run / empty playlist onboarding while keeping default UI chrome intact and setting a balanced 1440x880 initial portable window
+- Renamed the all-in-one bundle archive to `foobar2000-Nora.zip` and excluded `汉化说明.txt` from the package
+
 ## 1.0.0
 
 - Upgraded visual engine combining Liquid Glass cards and controls with luminous Stage Aura cover-adaptive palettes

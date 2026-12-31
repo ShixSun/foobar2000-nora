@@ -355,7 +355,7 @@ enum class AmberStartView : uint8_t { panel, gallery, overview, album, stage_lyr
 enum class UiLanguage : uint8_t { auto_detect = 0, zh = 1, en = 2 };
 
 struct AmberOptions {
-    AmberTheme theme = AmberTheme::panel;
+    AmberTheme theme = AmberTheme::system;
     AmberStartView view = AmberStartView::overview;
     bool lyrics = true;
     bool translated_lyrics = true;
@@ -400,7 +400,7 @@ struct PanelConfig {
     uint8_t artifact_mode = 0;
     uint8_t theme = static_cast<uint8_t>(ThemeId::graphite_silver);
     uint32_t amber_options_mask = 0;
-    uint8_t amber_theme = static_cast<uint8_t>(AmberTheme::panel);
+    uint8_t amber_theme = static_cast<uint8_t>(AmberTheme::system);
     uint8_t amber_view = static_cast<uint8_t>(AmberStartView::overview);
     uint8_t amber_flags = 0;
     int8_t vu_reference = -12;
@@ -941,6 +941,8 @@ struct State {
     int drag_track_row = -1;
     int drag_track_playlist = -1;
     int drag_track_insert = -1;
+    bool external_drag_over = false;
+    int external_drag_playlist = -1;
     int drag_album_index = -1;
     int drag_album_insert = -1;
     float drag_album_x = 0.f;

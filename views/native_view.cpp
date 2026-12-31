@@ -1,10 +1,12 @@
 #include "native_view.h"
 
+#include <ole2.h>
 #include <shellapi.h>
 #include <windowsx.h>
 #include <commctrl.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <unordered_map>
 
@@ -155,6 +157,92 @@ bool is_queue_row(Command command) {
 }
 
 } // namespace
+
+class NativeView::DropTarget final : public IDropTarget {
+public:
+    explicit DropTarget(NativeView* owner) : owner_(owner) {}
+
+    void detach() {
+        owner_ = nullptr;
+        accepts_ = false;
+    }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        if (riid == IID_IUnknown || riid == IID_IDropTarget) {
+            *ppv = static_cast<IDropTarget*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return ++refs_;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG next = --refs_;
+        if (next == 0) delete this;
+        return next;
+    }
+
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
+        if (!effect) return E_INVALIDARG;
+        accepts_ = owner_ && has_hdrop(data);
+        if (accepts_) {
+            owner_->update_external_drag(pt);
+            *effect = choose_effect(*effect);
+        } else {
+            *effect = DROPEFFECT_NONE;
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL pt, DWORD* effect) override {
+        if (!effect) return E_INVALIDARG;
+        if (owner_ && accepts_) {
+            owner_->update_external_drag(pt);
+            *effect = choose_effect(*effect);
+        } else {
+            *effect = DROPEFFECT_NONE;
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE DragLeave() override {
+        accepts_ = false;
+        if (owner_) owner_->clear_external_drag();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
+        if (!effect) return E_INVALIDARG;
+        const bool ok = owner_ && accepts_ && data && owner_->handle_external_drop(data, pt);
+        accepts_ = false;
+        if (owner_) owner_->clear_external_drag();
+        *effect = ok ? choose_effect(*effect) : DROPEFFECT_NONE;
+        return S_OK;
+    }
+
+private:
+    static bool has_hdrop(IDataObject* data) {
+        if (!data) return false;
+        FORMATETC fmt{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        return data->QueryGetData(&fmt) == S_OK;
+    }
+
+    static DWORD choose_effect(DWORD allowed) {
+        if (allowed & DROPEFFECT_COPY) return DROPEFFECT_COPY;
+        if (allowed & DROPEFFECT_LINK) return DROPEFFECT_LINK;
+        return DROPEFFECT_NONE;
+    }
+
+    std::atomic<ULONG> refs_{1};
+    NativeView* owner_ = nullptr;
+    bool accepts_ = false;
+};
 
 NativeView::NativeView(std::unique_ptr<Host> host)
     : host_(std::move(host)), last_tick_(std::chrono::steady_clock::now()),
@@ -333,6 +421,10 @@ NativeView::~NativeView() {
     destroying_ = true;
     lifetime_.reset();
     destroy();
+    if (ole_initialized_) {
+        OleUninitialize();
+        ole_initialized_ = false;
+    }
 }
 
 void NativeView::shutdown() {
@@ -384,7 +476,18 @@ HWND NativeView::create(HWND parent, Rect bounds, bool child) {
             taskbar_created_msg_ = RegisterWindowMessageW(L"TaskbarButtonCreated");
             init_taskbar();
         }
-        DragAcceptFiles(hwnd_, TRUE);
+        if (!ole_initialized_) {
+            const HRESULT ole_hr = OleInitialize(nullptr);
+            ole_initialized_ = SUCCEEDED(ole_hr);
+        }
+        drop_target_.Attach(new DropTarget(this));
+        if (SUCCEEDED(RegisterDragDrop(hwnd_, drop_target_.Get()))) {
+            drag_drop_registered_ = true;
+        } else {
+            drop_target_->detach();
+            drop_target_.Reset();
+            DragAcceptFiles(hwnd_, TRUE);
+        }
         host_->bind(hwnd_);
         host_->load_settings(state_);
         if (has_custom_config_) set_config(custom_config_);
@@ -442,6 +545,7 @@ void NativeView::destroy() {
             timer_id_ = 0;
             timer_interval_ = 0;
         }
+        revoke_drag_drop();
         taskbar_.Reset();
         if (playlist_editor_font_) { DeleteObject(playlist_editor_font_); playlist_editor_font_ = nullptr; }
         if (playlist_editor_brush_) { DeleteObject(playlist_editor_brush_); playlist_editor_brush_ = nullptr; }
@@ -4571,6 +4675,77 @@ void NativeView::on_char(wchar_t ch) {
     invalidate();
 }
 
+void NativeView::revoke_drag_drop() {
+    clear_external_drag();
+    if (drop_target_) {
+        drop_target_->detach();
+    }
+    if (drag_drop_registered_ && hwnd_ && IsWindow(hwnd_)) {
+        RevokeDragDrop(hwnd_);
+        drag_drop_registered_ = false;
+    }
+    drop_target_.Reset();
+}
+
+void NativeView::update_external_drag(POINTL pt_screen) {
+    if (!hwnd_) return;
+    POINT pt{pt_screen.x, pt_screen.y};
+    ScreenToClient(hwnd_, &pt);
+    const float scale = 96.f / dpi();
+    const float x = static_cast<float>(pt.x) * scale;
+    const float y = static_cast<float>(pt.y) * scale;
+    int next_pl = -1;
+    if (const Hit* h = hit_test(x, y); h && h->command == Command::select_playlist &&
+        h->index < state_.playlists.size()) {
+        next_pl = static_cast<int>(h->index);
+    }
+    if (!state_.external_drag_over || state_.external_drag_playlist != next_pl) {
+        state_.external_drag_over = true;
+        state_.external_drag_playlist = next_pl;
+        invalidate();
+    }
+}
+
+void NativeView::clear_external_drag() {
+    if (state_.external_drag_over || state_.external_drag_playlist != -1) {
+        state_.external_drag_over = false;
+        state_.external_drag_playlist = -1;
+        invalidate();
+    }
+}
+
+bool NativeView::handle_external_drop(IDataObject* data, POINTL pt_screen) {
+    if (!data || !hwnd_) return false;
+    update_external_drag(pt_screen);
+    const size_t target_pl = state_.external_drag_playlist >= 0
+        ? static_cast<size_t>(state_.external_drag_playlist) : SIZE_MAX;
+    FORMATETC fmt{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM stg{};
+    if (FAILED(data->GetData(&fmt, &stg))) return false;
+    std::vector<std::filesystem::path> paths;
+    if (stg.tymed == TYMED_HGLOBAL && stg.hGlobal) {
+        HDROP drop = reinterpret_cast<HDROP>(stg.hGlobal);
+        const UINT count = DragQueryFileW(drop, 0xFFFFFFFFu, nullptr, 0);
+        paths.reserve(count);
+        for (UINT i = 0; i < count; ++i) {
+            const UINT len = DragQueryFileW(drop, i, nullptr, 0);
+            if (!len) continue;
+            std::wstring buf(len + 1, L'\0');
+            DragQueryFileW(drop, i, buf.data(), len + 1);
+            buf.resize(len);
+            paths.emplace_back(std::move(buf));
+        }
+    }
+    ReleaseStgMedium(&stg);
+    clear_external_drag();
+    if (!paths.empty()) {
+        host_->import_paths(paths, state_, hwnd_, target_pl);
+        invalidate();
+        return true;
+    }
+    return false;
+}
+
 void NativeView::on_drop_files(HDROP drop) {
     UINT count = DragQueryFileW(drop, 0xFFFFFFFFu, nullptr, 0);
     std::vector<std::filesystem::path> paths;
@@ -5118,6 +5293,7 @@ LRESULT NativeView::handle_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 fullscreen_has_placement_ = false;
             }
         }
+        revoke_drag_drop();
         taskbar_.Reset();
         taskbar_buttons_added_ = false;
         last_taskbar_state_ = -1;

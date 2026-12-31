@@ -3428,9 +3428,9 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             const float act_y = layout.stage_art.bottom() - btn_h;
             layout.stage_meta = {meta_x, hero_y, meta_w, cover_sz};
 
-            const float gap = 6.f;
+            const float gap = 10.f;
             const float play_w = meta_w >= 250.f ? 92.f : btn_h;
-            const float shuf_w = meta_w >= 336.f ? 78.f : btn_h;
+            const float shuf_w = meta_w >= 336.f ? 82.f : btn_h;
             const float del_w = 34.f;
             layout.gallery_play = {meta_x, act_y, play_w, btn_h};
             layout.tracks_expand = {layout.gallery_play.right() + gap, act_y, shuf_w, btn_h};
@@ -3480,8 +3480,8 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
                     const float act_y = std::max(layout.stage_art.y + min_act_offset, layout.stage_art.bottom() - btn_h);
                     layout.stage_meta = {meta_x, layout.stage_art.y, meta_w, std::max(size, (act_y + btn_h) - layout.stage_art.y)};
                     const float play_w = meta_w >= 170.f ? (btn_h >= 34.f ? 88.f : 82.f) : btn_h;
-                    const float shuf_w = (hero_mode && meta_w >= 310.f) ? 76.f : btn_h;
-                    const float gap = 6.f;
+                    const float shuf_w = (hero_mode && meta_w >= 310.f) ? 80.f : btn_h;
+                    const float gap = 10.f;
                     layout.gallery_play = {meta_x, act_y, play_w, btn_h};
                     layout.track_toggle = {};
                     float ax = layout.gallery_play.right() + gap;
@@ -3545,9 +3545,9 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             layout.gallery_art = {cf.cx() - size * .5f, y, size, size};
             layout.gallery_caption = {cf.x + 32.f, layout.gallery_art.bottom() + caption_gap, cf.w - 64.f, caption_h};
             const float act_y = layout.gallery_caption.bottom() + act_gap;
-            const float play_w = 88.f;
-            const float tracks_w = 76.f;
-            const float act_sep = 6.f;
+            const float play_w = 92.f;
+            const float tracks_w = 84.f;
+            const float act_sep = 10.f;
             const float bar_w = play_w + act_sep + tracks_w;
             const float bar_x = cf.cx() - bar_w * .5f;
             layout.gallery_play = {bar_x, act_y, play_w, act_h};
@@ -3577,7 +3577,7 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
                 const float play_w = 80.f;
                 const float exp_w = 34.f;
                 const float nav_w = 32.f;
-                const float g = 5.f;
+                const float g = 8.f;
                 const float total = nav_w + g + play_w + g + exp_w + g + nav_w;
                 float x = cf.cx() - total * .5f;
                 layout.album_prev = {x, controls_y + 1.f, nav_w, 32.f}; x += nav_w + g;

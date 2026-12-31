@@ -28,6 +28,7 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     Renderer renderer;
     State state;
     state.amber_dashboard = true;
+    state.amber_options.theme = AmberTheme::panel;
     host->load_settings(state);
     host->refresh(state);
     state.lyrics_visible = true;
@@ -250,7 +251,38 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     state.album_mode = AlbumMode::grid;
     state.albums.resize(36, state.albums.front());
     state.grid_scroll = 3.f * amber_overview_row_height(compute_amber_layout(1000.f, 700.f, state));
-    snap("nora-scrolled-overview.png", 1000, 700, 96.f, true);
+    snap("nora-scrolled-overview.png", 1000, 700, 96.f);
+
+    // 9. First-run / empty library showcase (Light Wall, Dark Wall, Light CoverFlow)
+    {
+        State empty_state;
+        empty_state.amber_dashboard = true;
+        empty_state.amber_options.theme = AmberTheme::panel;
+        empty_state.lyrics_visible = true;
+        empty_state.playlists.push_back({"default", L"默认", 0, 0, {}, false});
+        empty_state.playlist_index = 0;
+        empty_state.active_playlist_id = "default";
+        empty_state.catalog_playlist_id = "default";
+        empty_state.depth = Depth::albums;
+        empty_state.album_mode = AlbumMode::grid;
+        empty_state.theme = ThemeId::silver_fog;
+        auto empty_snap = [&](const char* name, unsigned w, unsigned h, bool last = false) {
+            update_fluid_target(empty_state);
+            empty_state.fluid.current = empty_state.fluid.target;
+            renderer.snapshot({}, w, h, empty_state, {}, 96.f);
+            renderer.snapshot({}, w, h, empty_state, {}, 96.f);
+            double ms = renderer.last_frame_ms();
+            renderer.snapshot(out_dir / name, w, h, empty_state, {}, 96.f);
+            perf << "  \"" << name << "\": {\"width\": " << w << ", \"height\": " << h
+                 << ", \"dpi\": 96, \"frame_ms\": " << ms << "}" << (last ? "\n" : ",\n");
+        };
+        empty_snap("nora-empty-light.png", 1440, 900);
+        empty_state.album_mode = AlbumMode::coverflow;
+        empty_snap("nora-empty-coverflow.png", 1440, 900);
+        empty_state.album_mode = AlbumMode::grid;
+        empty_state.theme = ThemeId::graphite_silver;
+        empty_snap("nora-empty-dark.png", 1440, 900, true);
+    }
 
     perf << "}\n";
     return 0;
@@ -298,6 +330,7 @@ int run_interaction_snapshots(const std::filesystem::path& out_dir) {
     Renderer renderer;
     auto art = [&](const std::wstring& key) { return host->artwork(key); };
     for (auto theme : {ThemeId::graphite_silver, ThemeId::silver_fog}) {
+        state.amber_options.theme = AmberTheme::panel;
         state.theme = theme;
         const std::string name = theme == ThemeId::silver_fog ? "light" : "dark";
         for (unsigned width : {360u, 640u, 1000u}) {
@@ -335,6 +368,7 @@ int run_completion_snapshots(const std::filesystem::path& out_dir) {
     state.focus_index = 6;
     Renderer renderer;
     for (auto theme : {ThemeId::graphite_silver, ThemeId::silver_fog}) {
+        state.amber_options.theme = AmberTheme::panel;
         state.theme = theme;
         update_fluid_target(state);
         state.fluid.current = state.fluid.target;
@@ -402,6 +436,7 @@ int run_style_snapshots(const std::filesystem::path& out_dir) {
     Renderer renderer;
     auto art = [&](const std::wstring& key) { return host->artwork(key); };
     for (auto theme : {ThemeId::graphite_silver, ThemeId::silver_fog}) {
+        state.amber_options.theme = AmberTheme::panel;
         state.theme = theme;
         update_fluid_target(state);
         state.fluid.current = state.fluid.target;

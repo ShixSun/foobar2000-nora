@@ -21,7 +21,7 @@ public:
     void tick(State&, double) override {}
     const Pixels* artwork(const std::wstring&) const override { ++artwork_reads; return nullptr; }
     void execute(Command, size_t, float, State&, HWND, POINT) override {}
-    void import_paths(const std::vector<std::filesystem::path>&, State&, HWND) override {}
+    void import_paths(const std::vector<std::filesystem::path>&, State&, HWND, size_t = SIZE_MAX) override {}
 };
 
 template<typename F> double timed(F&& f) {

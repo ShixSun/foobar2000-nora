@@ -11,8 +11,8 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#环境要求)
 [![License](https://img.shields.io/github/license/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-[![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.0.0/Nora-for-foobar2000-1.0.0.fb2k-component)
-[![下载便携整合包](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E4%BE%BF%E6%90%BA%E6%95%B4%E5%90%88%E5%8C%85%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)
+[![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component)
+[![下载整合包](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-foobar2000--Nora%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-Nora.zip)
 
 ![Nora for foobar2000 专辑流](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
 
@@ -20,10 +20,10 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 ## 实机截图
 
-![专辑流展开态、曲目明细与专辑墙](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
+![曲目明细、沉浸歌词与专辑墙](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
 <p align="center">
-  <a href="docs/images/coverflow-expanded-main.jpg">专辑流展开态</a> |
+  <a href="docs/images/coverflow-main.jpg">专辑流</a> |
   <a href="docs/images/track-detail-main.jpg">曲目明细</a> |
   <a href="docs/images/album-wall-main.jpg">专辑墙</a> |
   <a href="docs/images/stage-lyrics-main.jpg">沉浸歌词</a>
@@ -46,7 +46,7 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 ### 独立组件包
 
-1. 点击下载 [Nora-for-foobar2000-1.0.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.0.0/Nora-for-foobar2000-1.0.0.fb2k-component)。
+1. 点击下载 [Nora-for-foobar2000-1.1.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component)。
 2. 在 foobar2000 中打开 `Preferences > Components > Install...`，载入组件包并点击 `Apply` 重启。
 3. 任选以下入口打开 Nora
    - **独立窗口** — `View > Nora`
@@ -56,7 +56,7 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 ### 便携整合包
 
-点击下载 [foobar2000-portable-x64.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-portable-x64.zip)，解压到任意可写目录并运行 `foobar2000.exe`。预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索与关闭最小化至托盘（右键托盘图标退出）。
+点击下载 [foobar2000-Nora.zip](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-Nora.zip)，解压到任意可写目录并运行 `foobar2000.exe`。预配置无缝 Columns UI 整窗界面、4 源 ESLyric 歌词检索与关闭最小化至托盘（右键托盘图标退出）。
 
 ## 环境要求
 

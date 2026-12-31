@@ -773,7 +773,7 @@ class PreferenceShutdown : public initquit {
     void on_init() override {
         g_shutting_down.store(false, std::memory_order_relaxed);
         const AmberOptions opts = amber_options();
-        if (opts.theme == AmberTheme::dark || opts.theme == AmberTheme::light) {
+        if (opts.theme == AmberTheme::dark || opts.theme == AmberTheme::light || opts.theme == AmberTheme::system) {
             sync_host_dark_mode(opts.theme);
         }
     }
@@ -790,7 +790,7 @@ AmberOptions read_amber_options() {
     const auto store = fb2k::configStore::tryGet();
     if (!store.is_valid()) return options;
     options.theme = static_cast<AmberTheme>(std::clamp<int>(
-        static_cast<int>(store->getConfigInt("nora.appearance", 0)), 0, 3));
+        static_cast<int>(store->getConfigInt("nora.appearance", static_cast<int>(AmberTheme::system))), 0, 3));
     options.view = static_cast<AmberStartView>(std::clamp<int>(
         static_cast<int>(store->getConfigInt("nora.startView", 0)), 0, 4));
     options.language = static_cast<UiLanguage>(std::clamp<int>(
@@ -1226,7 +1226,7 @@ void save(const State& state) {
         int target_appearance = 0;
         if (theme_local) {
             target_appearance = std::clamp<int>(static_cast<int>(theme_mode), 0, 3);
-            const int prev_appearance = static_cast<int>(store->getConfigInt("nora.appearance", 0));
+            const int prev_appearance = static_cast<int>(store->getConfigInt("nora.appearance", static_cast<int>(AmberTheme::system)));
             appearance_changed = (prev_appearance != target_appearance);
         }
         shared_changed = appearance_changed || prev_lyric_sz != saved_lyric_sz ||

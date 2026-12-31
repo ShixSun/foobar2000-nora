@@ -575,6 +575,9 @@ def main() -> None:
             ("nora-long-title.png", (640, 480)),
             ("nora-compact-queue.png", (640, 480)),
             ("nora-scrolled-overview.png", (1000, 700)),
+            ("nora-empty-light.png", (1440, 900)),
+            ("nora-empty-coverflow.png", (1440, 900)),
+            ("nora-empty-dark.png", (1440, 900)),
         ]
         for fname, size in expected_images:
             with Image.open(SNAPSHOTS / fname) as img:

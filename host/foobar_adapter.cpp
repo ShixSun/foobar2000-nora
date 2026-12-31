@@ -3224,7 +3224,8 @@ public:
         }
     }
 
-    void import_paths(const std::vector<std::filesystem::path>& paths, State& state, HWND parent) override {
+    void import_paths(const std::vector<std::filesystem::path>& paths, State& state, HWND parent,
+                      size_t target_playlist = SIZE_MAX) override {
         if (paths.empty()) return;
         std::vector<std::filesystem::path> lrc_files;
         std::vector<std::string> media_urls;
@@ -3240,7 +3241,8 @@ public:
         if (!ensure_core_services()) return;
         auto filter = playlist_incoming_item_filter_v2::tryGet();
         if (!filter.is_valid()) return;
-        size_t target_pl = active_pl_index_;
+        size_t target_pl = (target_playlist != SIZE_MAX && target_playlist < pm_->get_playlist_count())
+            ? target_playlist : active_pl_index_;
         if (pm_->get_playlist_count() == 0) {
             target_pl = pm_->create_playlist("Default", pfc::infinite_size, 0);
             if (target_pl != pfc::infinite_size) {
@@ -3250,7 +3252,7 @@ public:
         }
         if (target_pl >= pm_->get_playlist_count()) return;
         if (pm_->playlist_lock_get_filter_mask(target_pl) & playlist_lock::filter_add) {
-            state.show_notice(L"当前播放列表已锁定");
+            state.show_notice(target_pl == active_pl_index_ ? L"当前播放列表已锁定" : L"目标播放列表已锁定");
             return;
         }
         GUID target_guid = pm5_->playlist_get_guid(target_pl);

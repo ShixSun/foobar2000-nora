@@ -54,7 +54,6 @@ OFFICIAL_DOC_NAMES = {
     "foobar2000_license.txt",
     "query syntax help.html",
     "titleformat_help.html",
-    "汉化说明.txt",
 }
 DEFAULT_ESSENTIAL_COMPONENTS = (
     "foo_input_sacd",
@@ -116,6 +115,8 @@ def copy_clean_tree(src: Path, dst: Path) -> None:
             copy_clean_tree(item, dst / item.name)
             continue
         if item.suffix.lower() in FORBIDDEN_EXTENSIONS or item.suffix.lower() in AUDIO_EXTENSIONS:
+            continue
+        if lower == "汉化说明.txt":
             continue
         shutil.copy2(item, dst / item.name)
 
@@ -180,8 +181,7 @@ def write_clean_config_sqlite(db_path: Path, use_columns_ui: bool, has_columns_u
         cur.executemany(
             "INSERT INTO configInts VALUES (?, ?)",
             [
-                ("UI.darkMode", 0),
-                ("nora.appearance", 2),
+                ("nora.appearance", 3),
                 ("nora.focusLyricFontSize", 38),
                 ("nora.lyricFontSize", 38),
                 ("nora.lyrics", 1),
@@ -203,7 +203,7 @@ def write_clean_config_sqlite(db_path: Path, use_columns_ui: bool, has_columns_u
         known_blob = struct.pack("<I", len(known_modules)) + b"".join(known_modules)
         placement_blob = struct.pack(
             "<IIIiiiiiiiiII",
-            44, 0, 1, -1, -1, -1, -1, 115, 66, 1805, 1044, 96, 96,
+            44, 0, 1, -1, -1, -1, -1, 100, 56, 1540, 936, 96, 96,
         )
         cur.executemany(
             "INSERT INTO configBlobs VALUES (?, ?)",
@@ -431,6 +431,8 @@ def audit_staging(staging: Path) -> list[str]:
             raise RuntimeError(f"Audio media file leaked into staging ({path.relative_to(staging)})")
         if ext in FORBIDDEN_EXTENSIONS:
             raise RuntimeError(f"Debug or temporary file leaked into staging ({path.relative_to(staging)})")
+        if path.name.lower() == "汉化说明.txt":
+            raise RuntimeError(f"Localization note must not be included in portable bundle ({path.relative_to(staging)})")
         if ext in (".sqlite", ".db") and path.resolve() != (profile / "config.sqlite").resolve():
             raise RuntimeError(f"Unexpected database file leaked into staging ({path.relative_to(staging)})")
         if ext in (".cfg", ".ini", ".json", ".txt", ".js", ".xml") and path.stat().st_size <= 2 * 1024 * 1024:
@@ -470,7 +472,7 @@ def build_readme_text(seamless_cui: bool, included_extras: list[str]) -> str:
     if audio_labels:
         extra_lines.append(f"- Includes audio components ({', '.join(audio_labels)}).\n")
     return (
-        "foobar2000 Portable (x64)\n"
+        "foobar2000 + Nora\n"
         "\n"
         "Usage\n"
         "1. Extract this archive to any writable folder.\n"
@@ -637,7 +639,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=DIST / "foobar2000-portable-x64.zip",
+        default=DIST / "foobar2000-Nora.zip",
         help="Destination zip path",
     )
     parser.add_argument(
