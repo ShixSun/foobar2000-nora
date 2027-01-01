@@ -14,13 +14,13 @@ English | [简体中文](README.zh-CN.md)
 [![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.0/foobar2000-shix-1.3.0.fb2k-component)
 [![Download Bundle ZIP](https://img.shields.io/badge/Download-foobar2000--shix%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-shix/releases/latest/download/foobar2000-shix.zip)
 
-![foobar2000-shix CoverFlow](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-shix@v1.3.0/docs/images/coverflow-main.jpg)
+![foobar2000-shix CoverFlow](docs/images/coverflow-main.jpg)
 
 </div>
 
 ## Screenshots
 
-![Track Details, Stage Lyrics, Album Wall, and List Mode](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-shix@v1.3.0/docs/images/views-showcase.jpg)
+![Track Details, Stage Lyrics, Album Wall, and List Mode](docs/images/views-showcase.jpg)
 
 <p align="center">
   <a href="docs/images/coverflow-main.jpg">CoverFlow</a> |

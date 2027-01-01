@@ -14,13 +14,13 @@
 [![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.0/foobar2000-shix-1.3.0.fb2k-component)
 [![下载整合包](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-foobar2000--shix%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-shix/releases/latest/download/foobar2000-shix.zip)
 
-![foobar2000-shix 专辑流](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-shix@v1.3.0/docs/images/coverflow-main.jpg)
+![foobar2000-shix 专辑流](docs/images/coverflow-main.jpg)
 
 </div>
 
 ## 实机截图
 
-![曲目明细、沉浸歌词、专辑墙与列表模式](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-shix@v1.3.0/docs/images/views-showcase.jpg)
+![曲目明细、沉浸歌词、专辑墙与列表模式](docs/images/views-showcase.jpg)
 
 <p align="center">
   <a href="docs/images/coverflow-main.jpg">专辑流</a> |
