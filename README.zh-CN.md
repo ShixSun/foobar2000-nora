@@ -14,13 +14,13 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 [![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component)
 [![下载整合包](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-foobar2000--Nora%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-Nora.zip)
 
-![Nora for foobar2000 专辑流](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
+![Nora for foobar2000 专辑流](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@v1.2.0/docs/images/coverflow-main.jpg)
 
 </div>
 
 ## 实机截图
 
-![曲目明细、沉浸歌词、专辑墙与列表模式](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
+![曲目明细、沉浸歌词、专辑墙与列表模式](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@v1.2.0/docs/images/views-showcase.jpg)
 
 <p align="center">
   <a href="docs/images/coverflow-main.jpg">专辑流</a> |
