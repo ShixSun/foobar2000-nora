@@ -276,7 +276,20 @@ void Renderer::draw_tooltip(const State& state, const Layout& layout) {
             label = state.albums[state.hover_index].title;
         break;
     case Command::album_sort_menu:
-        if (state.active_sort_mode == static_cast<int>(SortMode::title))
+        if (state.is_list_view()) {
+            if (state.active_sort_mode == 0)
+                label = state.active_sort_desc ? ui_text(en, L"曲目标题 倒序", L"Title Z-A") : ui_text(en, L"曲目标题 正序", L"Title A-Z");
+            else if (state.active_sort_mode == 1)
+                label = state.active_sort_desc ? ui_text(en, L"艺术家 倒序", L"Artist Z-A") : ui_text(en, L"艺术家 正序", L"Artist A-Z");
+            else if (state.active_sort_mode == 2)
+                label = state.active_sort_desc ? ui_text(en, L"专辑名称 倒序", L"Album Z-A") : ui_text(en, L"专辑名称 正序", L"Album A-Z");
+            else if (state.active_sort_mode == 3)
+                label = state.active_sort_desc ? ui_text(en, L"曲目时长 倒序", L"Duration Longest") : ui_text(en, L"曲目时长 正序", L"Duration Shortest");
+            else if (state.active_sort_mode == 4)
+                label = ui_text(en, L"随机排序", L"Shuffle");
+            else
+                label = ui_text(en, L"排序", L"Sort");
+        } else if (state.active_sort_mode == static_cast<int>(SortMode::title))
             label = state.active_sort_desc ? ui_text(en, L"专辑名称 倒序", L"Album Z-A") : ui_text(en, L"专辑名称 正序", L"Album A-Z");
         else if (state.active_sort_mode == static_cast<int>(SortMode::artist))
             label = state.active_sort_desc ? ui_text(en, L"艺术家 倒序", L"Artist Z-A") : ui_text(en, L"艺术家 正序", L"Artist A-Z");

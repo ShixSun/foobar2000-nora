@@ -95,7 +95,7 @@ private:
     void cancel_album_drag();
     void animate_scroll(size_t slot, float delta, float maximum, bool high_res = false);
     void step_scroll(double dt);
-    std::array<float*, 5> scroll_positions();
+    std::array<float*, 6> scroll_positions();
     struct ScrollMotion {
         float start = 0.f;
         float target = 0.f;
@@ -105,7 +105,7 @@ private:
         bool active = false;
         bool high_res = false;
     };
-    std::array<ScrollMotion, 5> scroll_motion_{};
+    std::array<ScrollMotion, 6> scroll_motion_{};
     bool is_active_motion() const;
     bool is_animating() const;
     bool is_visible() const;

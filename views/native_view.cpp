@@ -136,7 +136,7 @@ float smooth_approach(float cur, float target, float speed, double dt) {
 }
 
 void select_dashboard_album(State& state) {
-    if (!state.amber_dashboard || state.depth != Depth::albums) return;
+    if (!state.amber_dashboard || state.depth != Depth::albums || state.album_mode == AlbumMode::list) return;
     const int index = state.cf_visual_index();
     if (index >= 0 && static_cast<size_t>(index) < state.albums.size()) {
         if (state.detail_album_key != state.albums[index].key) {
@@ -1262,7 +1262,7 @@ bool NativeView::is_active_motion() const {
     if (album_drag_moved_) return true;
     if (state_.sidebar_animating || state_.lyrics_panel_animating) return true;
     for (const auto& motion : scroll_motion_) if (motion.active) return true;
-    if (state_.depth == Depth::albums && state_.album_mode == AlbumMode::coverflow && !state_.lyrics_open && !state_.favorites_view &&
+    if (state_.depth == Depth::albums && state_.album_mode == AlbumMode::coverflow && !state_.lyrics_open && !state_.amber_focus_lyrics && !state_.favorites_view &&
         (state_.cf.dragging || std::abs(state_.cf.target - state_.cf.pos) > 0.0008 || std::abs(state_.cf.vel) > 0.0008)) return true;
     if (state_.lyrics_synced && lyric_scroll_hold_ <= 0.0 && !state_.scrubbing && std::abs(state_.lyrics_scroll) > 0.3f) return true;
     if (state_.depth == Depth::tracks && !state_.favorites_view && !state_.amber_focus_lyrics && !state_.lyrics_open) {
@@ -1306,7 +1306,8 @@ bool NativeView::is_animating() const {
         }
         if (state_.amber_options.lyrics && (state_.lyrics_visible || state_.amber_focus_lyrics) &&
             state_.lyrics_synced && !state_.lyrics.empty()) return true;
-        if (!state_.reduced_motion && (state_.depth == Depth::tracks || state_.favorites_view || state_.album_mode == AlbumMode::grid)) return true;
+        if (!state_.reduced_motion && (state_.depth == Depth::tracks || state_.favorites_view ||
+            state_.album_mode == AlbumMode::grid || state_.album_mode == AlbumMode::coverflow)) return true;
     }
     return false;
 }
@@ -1539,8 +1540,7 @@ void NativeView::step(double dt) {
 
     const bool playing_now = state_.playback.playing && !state_.playback.paused;
     const Album* detail_alb = state_.detail_album();
-    const bool detail_active = playing_now && detail_alb && (detail_alb->key == state_.playback.album_key ||
-        (!state_.playback.track_id.empty() && detail_alb->match_playback_track(state_.playback.track_id).first_row != SIZE_MAX));
+    const bool detail_active = playing_now && detail_alb && album_matches_playback(state_, *detail_alb);
 
     state_.tonearm_angle = smooth_approach(state_.tonearm_angle, detail_active ? 15.f : -4.f, 6.5f, dt);
     if (detail_active && !state_.reduced_motion) {
@@ -1618,7 +1618,7 @@ void NativeView::open_album(size_t album_index, bool auto_play) {
     }
     if (state_.amber_dashboard) ignore_browse_double_click_ = !auto_play;
     if (auto_play) {
-        if (state_.albums[album_index].key != state_.playback.album_key) {
+        if (!album_matches_playback(state_, state_.albums[album_index])) {
             host_->execute(Command::detail_play, album_index, 0.f, state_, hwnd_, POINT{0, 0});
         } else if (!state_.playback.playing || state_.playback.paused) {
             host_->execute(Command::play_pause, 0, 0.f, state_, hwnd_, POINT{0, 0});
@@ -1670,8 +1670,9 @@ void NativeView::back_to_albums() {
         state_.cf.pos = static_cast<double>(focus);
         state_.cf.vel = 0.0;
         if (state_.amber_dashboard) {
-            state_.focus_command = state_.album_mode == AlbumMode::grid ? Command::grid_card : Command::coverflow_slot;
-            state_.focus_index = focus;
+            state_.focus_command = state_.album_mode == AlbumMode::grid ? Command::grid_card
+                : (state_.album_mode == AlbumMode::coverflow ? Command::coverflow_slot : Command::none);
+            state_.focus_index = state_.album_mode == AlbumMode::list ? 0 : focus;
             if (state_.album_mode == AlbumMode::grid) {
                 const Rect viewport = panel_client_bounds(hwnd_);
                 const auto layout = compute_amber_layout(viewport.w, viewport.h, state_);
@@ -1853,7 +1854,22 @@ void NativeView::invoke(Command command, size_t index, float value) {
                        chosen.track_index < state_.albums[chosen.album_index].tracks.size()) {
                 state_.amber_focus_lyrics = false;
                 state_.favorites_view = false;
-                if (state_.depth == Depth::tracks) {
+                size_t target_row = chosen.track_index;
+                if (state_.is_list_view()) {
+                    const auto& flat = flat_playlist_tracks(state_);
+                    for (size_t fi = 0; fi < flat.size(); ++fi) {
+                        if (flat[fi].album_index == chosen.album_index && flat[fi].track_index == chosen.track_index) {
+                            target_row = fi;
+                            break;
+                        }
+                    }
+                    const auto dashboard = compute_amber_layout(dip_w, dip_h, state_);
+                    if (!dashboard.track_rows.empty() && dashboard.track_step > 0.f) {
+                        const float max_s = compute_detail_max_scroll(state_, dashboard);
+                        const float row_y = static_cast<float>(target_row) * dashboard.track_step;
+                        state_.list_scroll = std::clamp(row_y - (dashboard.track_rows.h - dashboard.track_step) * .5f, 0.f, max_s);
+                    }
+                } else if (state_.depth == Depth::tracks) {
                     open_album_detail(state_, chosen.album_index, panel_client_bounds(hwnd_), chosen.track_index, false);
                 } else {
                     state_.detail_album_index = chosen.album_index;
@@ -1862,10 +1878,10 @@ void NativeView::invoke(Command command, size_t index, float value) {
                 state_.cf.pos = state_.cf.target = static_cast<double>(chosen.album_index);
                 state_.cf.vel = 0.0;
                 if (alt_action) {
-                    host_->execute(Command::track_enqueue, chosen.track_index, 0.f, state_, hwnd_, POINT{});
+                    host_->execute(Command::track_enqueue, target_row, 0.f, state_, hwnd_, POINT{});
                 } else {
-                    state_.select_track_row(chosen.track_index, false, false);
-                    host_->execute(Command::track_play, chosen.track_index, 0.f, state_, hwnd_, POINT{});
+                    state_.select_track_row(target_row, false, false);
+                    host_->execute(Command::track_play, target_row, 0.f, state_, hwnd_, POINT{});
                 }
             }
         }
@@ -1944,20 +1960,54 @@ void NativeView::invoke(Command command, size_t index, float value) {
         dismiss_popovers(false);
         HMENU menu = CreatePopupMenu();
         if (!menu) break;
-        const auto is_checked = [&](SortMode m, bool desc) -> UINT {
-            return (state_.active_sort_mode == static_cast<int>(m) && state_.active_sort_desc == desc) ? MF_CHECKED : 0;
-        };
         const bool en = is_english_ui(state_);
-        AppendMenuW(menu, MF_STRING | is_checked(SortMode::title, false), 10, ui_text(en, L"专辑名称\t正序", L"Album\tA-Z"));
-        AppendMenuW(menu, MF_STRING | is_checked(SortMode::title, true), 11, ui_text(en, L"专辑名称\t倒序", L"Album\tZ-A"));
-        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(menu, MF_STRING | is_checked(SortMode::artist, false), 20, ui_text(en, L"艺术家\t正序", L"Artist\tA-Z"));
-        AppendMenuW(menu, MF_STRING | is_checked(SortMode::artist, true), 21, ui_text(en, L"艺术家\t倒序", L"Artist\tZ-A"));
-        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(menu, MF_STRING | is_checked(SortMode::year, false), 30, ui_text(en, L"发行年份\t正序", L"Year\tOldest"));
-        AppendMenuW(menu, MF_STRING | is_checked(SortMode::year, true), 31, ui_text(en, L"发行年份\t倒序", L"Year\tNewest"));
-        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(menu, MF_STRING | (state_.active_sort_mode == static_cast<int>(SortMode::shuffle) ? MF_CHECKED : 0), 40, ui_text(en, L"随机排序", L"Shuffle"));
+        const bool in_list = state_.is_list_view();
+        if (in_list) {
+            const auto is_checked = [&](int m, bool desc) -> UINT {
+                return (state_.active_sort_mode == m && state_.active_sort_desc == desc) ? MF_CHECKED : 0;
+            };
+            AppendMenuW(menu, MF_STRING | is_checked(0, false), 10, ui_text(en, L"曲目名称\t正序", L"Title\tA-Z"));
+            AppendMenuW(menu, MF_STRING | is_checked(0, true), 11, ui_text(en, L"曲目名称\t倒序", L"Title\tZ-A"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | is_checked(1, false), 20, ui_text(en, L"艺术家\t正序", L"Artist\tA-Z"));
+            AppendMenuW(menu, MF_STRING | is_checked(1, true), 21, ui_text(en, L"艺术家\t倒序", L"Artist\tZ-A"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | is_checked(2, false), 30, ui_text(en, L"专辑名称\t正序", L"Album\tA-Z"));
+            AppendMenuW(menu, MF_STRING | is_checked(2, true), 31, ui_text(en, L"专辑名称\t倒序", L"Album\tZ-A"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | is_checked(3, false), 40, ui_text(en, L"时长\t从短到长", L"Duration\tShortest"));
+            AppendMenuW(menu, MF_STRING | is_checked(3, true), 41, ui_text(en, L"时长\t从长到短", L"Duration\tLongest"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | (state_.active_sort_mode == 4 ? MF_CHECKED : 0), 50, ui_text(en, L"随机排序", L"Shuffle"));
+            if (HMENU col_menu = CreatePopupMenu()) {
+                const auto col_checked = [&](uint8_t bit) -> UINT {
+                    return (state_.list_columns & bit) ? MF_CHECKED : 0;
+                };
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColAlbum),    60, ui_text(en, L"专辑", L"Album"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColFormat),   61, ui_text(en, L"格式", L"Format"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColFavorite), 62, ui_text(en, L"喜爱", L"Favorite"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColDuration), 63, ui_text(en, L"时长", L"Duration"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColYear),     64, ui_text(en, L"年份", L"Year"));
+                AppendMenuW(col_menu, MF_SEPARATOR, 0, nullptr);
+                AppendMenuW(col_menu, MF_STRING | (state_.list_columns == kListColAll ? MF_GRAYED : 0), 69, ui_text(en, L"恢复默认列", L"Reset Columns"));
+                AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(col_menu), ui_text(en, L"显示列", L"Visible Columns"));
+            }
+        } else {
+            const auto is_checked = [&](SortMode m, bool desc) -> UINT {
+                return (state_.active_sort_mode == static_cast<int>(m) && state_.active_sort_desc == desc) ? MF_CHECKED : 0;
+            };
+            AppendMenuW(menu, MF_STRING | is_checked(SortMode::title, false), 10, ui_text(en, L"专辑名称\t正序", L"Album\tA-Z"));
+            AppendMenuW(menu, MF_STRING | is_checked(SortMode::title, true), 11, ui_text(en, L"专辑名称\t倒序", L"Album\tZ-A"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | is_checked(SortMode::artist, false), 20, ui_text(en, L"艺术家\t正序", L"Artist\tA-Z"));
+            AppendMenuW(menu, MF_STRING | is_checked(SortMode::artist, true), 21, ui_text(en, L"艺术家\t倒序", L"Artist\tZ-A"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | is_checked(SortMode::year, false), 30, ui_text(en, L"发行年份\t正序", L"Year\tOldest"));
+            AppendMenuW(menu, MF_STRING | is_checked(SortMode::year, true), 31, ui_text(en, L"发行年份\t倒序", L"Year\tNewest"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | (state_.active_sort_mode == static_cast<int>(SortMode::shuffle) ? MF_CHECKED : 0), 40, ui_text(en, L"随机排序", L"Shuffle"));
+        }
         const auto dashboard = compute_amber_layout(dip_w, dip_h, state_);
         const Rect anchor_rect = !dashboard.wall_sort_btn.empty() ? dashboard.wall_sort_btn : dashboard.main_header;
         const POINT point = !anchor_rect.empty()
@@ -1971,45 +2021,148 @@ void NativeView::invoke(Command command, size_t index, float value) {
         DestroyMenu(menu);
         if (alive.expired() || !hwnd_) return;
         PostMessageW(hwnd_, WM_NULL, 0, 0);
-        if (choice == 10 || choice == 11) {
-            invoke(Command::sort_playlist, static_cast<size_t>(SortMode::title), choice == 11 ? -1.f : 1.f);
-        } else if (choice == 20 || choice == 21) {
-            invoke(Command::sort_playlist, static_cast<size_t>(SortMode::artist), choice == 21 ? -1.f : 1.f);
-        } else if (choice == 30 || choice == 31) {
-            invoke(Command::sort_playlist, static_cast<size_t>(SortMode::year), choice == 31 ? -1.f : 1.f);
-        } else if (choice == 40) {
-            invoke(Command::sort_playlist, static_cast<size_t>(SortMode::shuffle), 1.f);
+        if (in_list) {
+            if (choice == 10 || choice == 11) invoke(Command::sort_tracks, 0, choice == 11 ? -1.f : 1.f);
+            else if (choice == 20 || choice == 21) invoke(Command::sort_tracks, 1, choice == 21 ? -1.f : 1.f);
+            else if (choice == 30 || choice == 31) invoke(Command::sort_tracks, 2, choice == 31 ? -1.f : 1.f);
+            else if (choice == 40 || choice == 41) invoke(Command::sort_tracks, 3, choice == 41 ? -1.f : 1.f);
+            else if (choice == 50) invoke(Command::sort_tracks, 4, 1.f);
+            else if (choice >= 60 && choice <= 64) invoke(Command::toggle_list_column, static_cast<size_t>(choice - 60));
+            else if (choice == 69) invoke(Command::toggle_list_column, SIZE_MAX);
+        } else {
+            if (choice == 10 || choice == 11) {
+                invoke(Command::sort_playlist, static_cast<size_t>(SortMode::title), choice == 11 ? -1.f : 1.f);
+            } else if (choice == 20 || choice == 21) {
+                invoke(Command::sort_playlist, static_cast<size_t>(SortMode::artist), choice == 21 ? -1.f : 1.f);
+            } else if (choice == 30 || choice == 31) {
+                invoke(Command::sort_playlist, static_cast<size_t>(SortMode::year), choice == 31 ? -1.f : 1.f);
+            } else if (choice == 40) {
+                invoke(Command::sort_playlist, static_cast<size_t>(SortMode::shuffle), 1.f);
+            }
         }
         break;
     }
+    case Command::list_columns_menu: {
+        dismiss_popovers(false);
+        HMENU menu = CreatePopupMenu();
+        if (!menu) break;
+        const bool en = is_english_ui(state_);
+        const auto col_checked = [&](uint8_t bit) -> UINT {
+            return (state_.list_columns & bit) ? MF_CHECKED : 0;
+        };
+        AppendMenuW(menu, MF_STRING | col_checked(kListColAlbum),    10, ui_text(en, L"专辑", L"Album"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColFormat),   11, ui_text(en, L"格式", L"Format"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColFavorite), 12, ui_text(en, L"喜爱", L"Favorite"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColDuration), 13, ui_text(en, L"时长", L"Duration"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColYear),     14, ui_text(en, L"年份", L"Year"));
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING | (state_.list_columns == kListColAll ? MF_GRAYED : 0), 19, ui_text(en, L"恢复默认列", L"Reset Columns"));
+        const POINT point = dip_to_screen(state_.mouse_x, state_.mouse_y);
+        std::weak_ptr<int> alive = lifetime_;
+        HWND fg = GetAncestor(hwnd_, GA_ROOT);
+        SetForegroundWindow(fg ? fg : hwnd_);
+        const int choice = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
+            point.x, point.y, hwnd_, nullptr);
+        DestroyMenu(menu);
+        if (alive.expired() || !hwnd_) return;
+        PostMessageW(hwnd_, WM_NULL, 0, 0);
+        if (choice >= 10 && choice <= 14) invoke(Command::toggle_list_column, static_cast<size_t>(choice - 10));
+        else if (choice == 19) invoke(Command::toggle_list_column, SIZE_MAX);
+        break;
+    }
+    case Command::toggle_list_column:
+        if (index < 5) {
+            state_.list_columns ^= static_cast<uint8_t>(1u << index);
+        } else {
+            state_.list_columns = kListColAll;
+        }
+        host_->save_settings(state_);
+        break;
     case Command::amber_overview:
         host_->cancel_pending_navigation();
+        if (state_.is_list_view()) {
+            state_.focus_track(-1);
+            state_.active_sort_mode = -1;
+            state_.active_sort_desc = false;
+        }
         state_.depth = Depth::albums;
         state_.favorites_view = false;
+        state_.amber_focus_lyrics = false;
         state_.album_mode = AlbumMode::grid;
+        state_.cf.pos = state_.cf.target;
+        state_.cf.vel = 0.0;
+        for (auto& sm : scroll_motion_) sm.active = false;
         pause_coverflow_auto(state_, 4.f);
+        host_->save_settings(state_);
         break;
     case Command::amber_gallery: {
         host_->cancel_pending_navigation();
         const bool from_detail = state_.depth == Depth::tracks;
+        const bool was_hidden = state_.album_mode != AlbumMode::coverflow || state_.favorites_view || state_.amber_focus_lyrics;
+        if (state_.is_list_view()) {
+            state_.focus_track(-1);
+            state_.active_sort_mode = -1;
+            state_.active_sort_desc = false;
+        }
         state_.depth = Depth::albums;
         state_.favorites_view = false;
+        state_.amber_focus_lyrics = false;
         state_.album_mode = AlbumMode::coverflow;
+        for (auto& sm : scroll_motion_) sm.active = false;
         if (from_detail && !state_.albums.empty()) {
             const size_t focus = std::min(state_.detail_album_index, state_.albums.size() - 1);
             state_.cf.target = static_cast<double>(focus);
             state_.cf.pos = static_cast<double>(focus);
             state_.cf.vel = 0.0;
+        } else if (was_hidden) {
+            state_.cf.pos = state_.cf.target;
+            state_.cf.vel = 0.0;
         }
         pause_coverflow_auto(state_, 4.f);
+        host_->save_settings(state_);
         break;
     }
+    case Command::amber_list:
+        host_->cancel_pending_navigation();
+        if (!state_.is_list_view()) {
+            state_.focus_track(-1);
+            state_.active_sort_mode = -1;
+            state_.active_sort_desc = false;
+        }
+        state_.depth = Depth::albums;
+        state_.favorites_view = false;
+        state_.amber_focus_lyrics = false;
+        state_.album_mode = AlbumMode::list;
+        state_.cf.pos = state_.cf.target;
+        state_.cf.vel = 0.0;
+        for (auto& sm : scroll_motion_) sm.active = false;
+        pause_coverflow_auto(state_, 4.f);
+        host_->save_settings(state_);
+        break;
     case Command::amber_album:
     case Command::amber_tracks: {
         host_->cancel_pending_navigation();
         state_.favorites_view = false;
+        state_.amber_focus_lyrics = false;
         if (state_.depth == Depth::tracks) break;
-        if (state_.depth == Depth::albums) select_dashboard_album(state_);
+        if (state_.is_list_view()) {
+            size_t alb_idx = SIZE_MAX;
+            if (state_.focused_track_index >= 0) {
+                playlist_track_at(state_, static_cast<size_t>(state_.focused_track_index), nullptr, &alb_idx, nullptr);
+            }
+            if (alb_idx >= state_.albums.size()) {
+                const size_t playing_alb = find_playing_album_index(state_);
+                alb_idx = playing_alb < state_.albums.size()
+                    ? playing_alb
+                    : static_cast<size_t>(std::max(0, state_.cf_visual_index()));
+            }
+            if (alb_idx < state_.albums.size()) {
+                state_.detail_album_index = alb_idx;
+                state_.detail_album_key = state_.albums[alb_idx].key;
+            }
+        } else if (state_.depth == Depth::albums) {
+            select_dashboard_album(state_);
+        }
         open_album(state_.detail_album_index, false);
         break;
     }
@@ -2053,6 +2206,9 @@ void NativeView::invoke(Command command, size_t index, float value) {
             state_.amber_focus_lyrics = true;
             state_.amber_options.lyrics = true;
             state_.lyrics_visible = true;
+            state_.cf.pos = state_.cf.target;
+            state_.cf.vel = 0.0;
+            state_.cf.auto_gliding = false;
         }
         state_.amber_lyric_browse_until = 0.0;
         break;
@@ -2175,6 +2331,11 @@ void NativeView::invoke(Command command, size_t index, float value) {
         host_->cancel_pending_navigation();
         if (state_.drawer_open) state_.drawer_open = false;
         state_.favorites_view = !state_.favorites_view;
+        if (state_.favorites_view) {
+            state_.cf.pos = state_.cf.target;
+            state_.cf.vel = 0.0;
+            state_.cf.auto_gliding = false;
+        }
         state_.amber_focus_lyrics = false;
         state_.lyrics_open = false;
         state_.queue_open = false;
@@ -2232,7 +2393,7 @@ void NativeView::invoke(Command command, size_t index, float value) {
     case Command::track_select:
         select_dashboard_album(state_);
         state_.select_track_row(index, false, false);
-        if (GetFocus() == hwnd_) focus_track_row();
+        if (GetFocus() == hwnd_ || state_.focus_command != Command::none) focus_track_row();
         break;
     case Command::detail_enqueue:
         select_dashboard_album(state_);
@@ -2244,7 +2405,7 @@ void NativeView::invoke(Command command, size_t index, float value) {
             select_dashboard_album(state_);
             if (!state_.track_row_selected(index)) state_.select_track_row(index, false, false);
             else state_.focused_track_index = static_cast<int>(index);
-            if (GetFocus() == hwnd_) focus_track_row();
+            if (GetFocus() == hwnd_ || state_.focus_command != Command::none) focus_track_row();
         }
         host_->execute(command, index, value, state_, hwnd_, dip_to_screen(state_.mouse_x, state_.mouse_y));
         break;
@@ -2320,7 +2481,7 @@ void NativeView::invoke(Command command, size_t index, float value) {
         state_.vol_open = false;
         state_.queue_open = false;
         state_.search_open = false;
-        if (!state_.favorites_view && state_.depth == Depth::tracks) {
+        if (!state_.favorites_view && (state_.depth == Depth::tracks || state_.is_list_view())) {
             host_->execute(Command::delete_track, index, 0.f, state_, hwnd_, POINT{0, 0});
             update_fluid_target(state_);
         }
@@ -2411,6 +2572,11 @@ void NativeView::invoke(Command command, size_t index, float value) {
         state_.renaming_playlist = false;
         if (state_.amber_dashboard) {
             state_.amber_focus_lyrics = !state_.amber_focus_lyrics;
+            if (state_.amber_focus_lyrics) {
+                state_.cf.pos = state_.cf.target;
+                state_.cf.vel = 0.0;
+                state_.cf.auto_gliding = false;
+            }
             if (state_.amber_focus_lyrics || state_.lyrics_visible) state_.amber_options.lyrics = true;
             state_.lyrics_scroll = 0.f;
             lyric_scroll_hold_ = 0.0;
@@ -2419,6 +2585,9 @@ void NativeView::invoke(Command command, size_t index, float value) {
             state_.lyrics_open = !state_.lyrics_open;
             if (state_.lyrics_open) {
                 state_.lyrics_scroll = 0.f;
+                state_.cf.pos = state_.cf.target;
+                state_.cf.vel = 0.0;
+                state_.cf.auto_gliding = false;
             }
             update_fluid_target(state_);
         }
@@ -2428,8 +2597,11 @@ void NativeView::invoke(Command command, size_t index, float value) {
     case Command::locate_now_playing: {
         const size_t previous_playlist = state_.playlist_index;
         const bool was_favorites = state_.favorites_view;
+        const bool was_focus_lyrics = state_.amber_focus_lyrics;
+        const bool was_lyrics_open = state_.lyrics_open;
         const double prev_cf_target = state_.cf.target;
         const float prev_grid_scroll = state_.grid_scroll;
+        const float prev_list_scroll = state_.list_scroll;
         const float prev_detail_scroll = state_.detail_scroll;
         const size_t prev_detail_idx = state_.detail_album_index;
         const bool has_playback = state_.playback.playing || state_.playback.paused;
@@ -2441,7 +2613,7 @@ void NativeView::invoke(Command command, size_t index, float value) {
             reveal_playlist_row(state_.playlist_index);
         if (has_playback && !state_.reduced_motion &&
             (command == Command::locate_now_playing || command == Command::locate_playing_track)) {
-            const bool same_pl = (state_.playlist_index == previous_playlist) && !was_favorites;
+            const bool same_pl = (state_.playlist_index == previous_playlist) && !was_favorites && !was_focus_lyrics && !was_lyrics_open;
             bool already_here = false;
             if (same_pl) {
                 if (state_.depth == Depth::tracks) {
@@ -2449,6 +2621,8 @@ void NativeView::invoke(Command command, size_t index, float value) {
                         std::abs(state_.detail_scroll - prev_detail_scroll) < 4.f;
                 } else if (state_.album_mode == AlbumMode::grid) {
                     already_here = std::abs(state_.grid_scroll - prev_grid_scroll) < 4.f;
+                } else if (state_.album_mode == AlbumMode::list) {
+                    already_here = std::abs(state_.list_scroll - prev_list_scroll) < 4.f;
                 } else {
                     already_here = std::abs(state_.cf.target - prev_cf_target) < 0.05;
                 }
@@ -2555,6 +2729,26 @@ void NativeView::invoke(Command command, size_t index, float value) {
         }
         break;
     }
+    case Command::sort_tracks: {
+        if (index > 4) break;
+        const bool desc = (index != 4) && (value < -0.5f);
+        state_.active_sort_mode = static_cast<int>(index);
+        state_.active_sort_desc = desc;
+        state_.list_scroll = 0.f;
+        host_->execute(command, index, desc ? -1.f : 1.f, state_, hwnd_, POINT{0, 0});
+        if (alive.expired() || !hwnd_) return;
+        if (state_.active_sort_mode == static_cast<int>(index) && !state_.albums.empty()) {
+            const bool en = is_english_ui(state_);
+            switch (index) {
+            case 0: state_.show_notice(desc ? ui_text(en, L"已按曲名倒序排序", L"Sorted by title Z-A") : ui_text(en, L"已按曲名正序排序", L"Sorted by title A-Z"), 1.6); break;
+            case 1: state_.show_notice(desc ? ui_text(en, L"已按艺人倒序排序", L"Sorted by artist Z-A") : ui_text(en, L"已按艺人正序排序", L"Sorted by artist A-Z"), 1.6); break;
+            case 2: state_.show_notice(desc ? ui_text(en, L"已按专辑倒序排序", L"Sorted by album Z-A") : ui_text(en, L"已按专辑正序排序", L"Sorted by album A-Z"), 1.6); break;
+            case 3: state_.show_notice(desc ? ui_text(en, L"已按时长降序排序", L"Sorted by duration longest") : ui_text(en, L"已按时长升序排序", L"Sorted by duration shortest"), 1.6); break;
+            case 4: state_.show_notice(ui_text(en, L"已随机排序", L"Shuffled tracks"), 1.6); break;
+            }
+        }
+        break;
+    }
     default: {
         host_->execute(command, index, value, state_, hwnd_, dip_to_screen(state_.mouse_x, state_.mouse_y));
         if (alive.expired() || !hwnd_) return;
@@ -2608,12 +2802,14 @@ void NativeView::update_scrollbar_drag(float y) {
         GetClientRect(hwnd_, &rc);
         const auto dashboard = compute_amber_layout(rc.right * 96.f / dpi(), rc.bottom * 96.f / dpi(), state_);
         const bool library = state_.active_scrollbar == ScrollTarget::playlist;
-        if (!library && !state_.favorites_view) select_dashboard_album(state_);
+        if (!library && !state_.favorites_view && !state_.is_list_view()) select_dashboard_album(state_);
         const Rect viewport = library ? dashboard.playlist_rows : dashboard.track_rows;
         const Rect track = library ? dashboard.playlist_scrollbar : dashboard.track_scrollbar;
         const float maximum = library ? std::max(0.f, state_.playlists.size() * dashboard.playlist_step - viewport.h)
                                       : compute_detail_max_scroll(state_, dashboard);
-        float& scroll = library ? state_.playlist_scroll : (state_.favorites_view ? state_.fav_scroll : state_.detail_scroll);
+        float& scroll = library ? state_.playlist_scroll
+            : (state_.favorites_view ? state_.fav_scroll
+            : (state_.is_list_view() ? state_.list_scroll : state_.detail_scroll));
         const Rect thumb = compute_scrollbar_thumb(track, scroll, maximum, viewport.h);
         if (thumb.empty()) return;
         const float top = scrollbar_drag_offset_ >= 0.f ? y - scrollbar_drag_offset_ : y - thumb.h * .5f;
@@ -2850,10 +3046,23 @@ void NativeView::on_mouse_move(float x, float y) {
             if (const Hit* h = hit_test(x, y); h && h->command == Command::select_playlist &&
                 h->index < state_.playlists.size() && h->index != state_.playlist_index) {
                 next_pl = static_cast<int>(h->index);
-            } else if (state_.amber_dashboard && state_.depth == Depth::tracks && !state_.favorites_view) {
+            } else if (state_.amber_dashboard && !state_.favorites_view && (state_.depth == Depth::tracks || state_.is_list_view())) {
                 const Rect bounds = panel_client_bounds(hwnd_);
                 const auto dashboard = compute_amber_layout(bounds.w, bounds.h, state_);
-                if (const auto* album = state_.detail_album(); album && !album->tracks.empty() &&
+                if (state_.is_list_view()) {
+                    const size_t flat_n = flat_playlist_tracks(state_).size();
+                    if (flat_n > 0 && dashboard.track_rows.contains(x, y)) {
+                        const float prev_scroll = state_.list_scroll;
+                        const float max_scroll = compute_detail_max_scroll(state_, dashboard);
+                        if (max_scroll > 0.f) {
+                            if (y < dashboard.track_rows.y + 20.f) state_.list_scroll = std::max(0.f, state_.list_scroll - 14.f);
+                            else if (y > dashboard.track_rows.bottom() - 20.f) state_.list_scroll = std::min(max_scroll, state_.list_scroll + 14.f);
+                        }
+                        const float rel_y = y - dashboard.track_rows.y + state_.list_scroll + dashboard.track_step * .5f;
+                        next_ins = std::clamp(static_cast<int>(std::floor(rel_y / std::max(1.f, dashboard.track_step))), 0, static_cast<int>(flat_n));
+                        if (state_.list_scroll != prev_scroll) invalidate();
+                    }
+                } else if (const auto* album = state_.detail_album(); album && !album->tracks.empty() &&
                     dashboard.track_rows.contains(x, y)) {
                     const auto& tlayout = amber_detail_track_layout(*album, dashboard.track_step);
                     const float prev_scroll = state_.detail_scroll;
@@ -3092,10 +3301,12 @@ void NativeView::on_lbutton_down(float x, float y, WPARAM keys) {
     if (state_.amber_dashboard && hit && (hit->command == Command::scroll_playlist || hit->command == Command::scroll_detail)) {
         const auto dashboard = compute_amber_layout(rc.right * 96.f / dpi(), rc.bottom * 96.f / dpi(), state_);
         const bool library = hit->command == Command::scroll_playlist;
-        if (!library && !state_.favorites_view) select_dashboard_album(state_);
+        if (!library && !state_.favorites_view && !state_.is_list_view()) select_dashboard_album(state_);
         const Rect viewport = library ? dashboard.playlist_rows : dashboard.track_rows;
         const Rect track = library ? dashboard.playlist_scrollbar : dashboard.track_scrollbar;
-        const float scroll = library ? state_.playlist_scroll : (state_.favorites_view ? state_.fav_scroll : state_.detail_scroll);
+        const float scroll = library ? state_.playlist_scroll
+            : (state_.favorites_view ? state_.fav_scroll
+            : (state_.is_list_view() ? state_.list_scroll : state_.detail_scroll));
         const float maximum = library ? std::max(0.f, state_.playlists.size() * dashboard.playlist_step - viewport.h)
                                       : compute_detail_max_scroll(state_, dashboard);
         if (!library) host_->cancel_pending_navigation();
@@ -3208,7 +3419,9 @@ void NativeView::on_lbutton_down(float x, float y, WPARAM keys) {
         carousel = dashboard.cover_stage;
     }
     if (!state_.amber_focus_lyrics && state_.depth == Depth::albums && !state_.favorites_view && state_.album_mode == AlbumMode::coverflow && !state_.lyrics_open &&
-        !state_.queue_open && !state_.vol_open && !renderer_.browsing_transition_active() && carousel.contains(x, y) &&
+        !state_.queue_open && !state_.vol_open && !state_.search_open && !state_.cover_lightbox_open && !state_.signal_path_open &&
+        !(state_.amber_dashboard && click_w < kAmberRailWidth && state_.drawer_open) &&
+        !renderer_.browsing_transition_active() && carousel.contains(x, y) &&
         (!hit || hit->command == Command::coverflow_slot)) {
         cf_drag_armed_ = true;
         host_->cancel_pending_navigation();
@@ -3261,12 +3474,12 @@ void NativeView::on_lbutton_down(float x, float y, WPARAM keys) {
             album_drag_start_y_ = y;
         }
         if (hit->command == Command::track_select && state_.amber_dashboard && !state_.favorites_view &&
-            state_.depth == Depth::tracks) {
+            (state_.depth == Depth::tracks || state_.is_list_view())) {
             track_drag_armed_ = true;
             track_drag_moved_ = false;
             track_drag_row_ = hit->index;
             track_drag_revision_ = state_.catalog_revision;
-            track_drag_album_key_ = state_.detail_album_key;
+            track_drag_album_key_ = state_.is_list_view() ? std::wstring{} : state_.detail_album_key;
             track_drag_start_x_ = x;
             track_drag_start_y_ = y;
         }
@@ -3383,8 +3596,10 @@ void NativeView::on_lbutton_up(float x, float y) {
         if (moved) {
             ReleaseCapture();
             const bool still_valid = state_.catalog_revision == track_drag_revision_ &&
-                state_.detail_album_key == track_drag_album_key_ &&
-                state_.detail_album() && src_row < state_.detail_album()->tracks.size();
+                (state_.is_list_view()
+                    ? src_row < flat_playlist_tracks(state_).size()
+                    : (state_.detail_album_key == track_drag_album_key_ &&
+                       state_.detail_album() && src_row < state_.detail_album()->tracks.size()));
             if (still_valid) {
                 if (dst_pl >= 0 && static_cast<size_t>(dst_pl) < state_.playlists.size()) {
                     host_->execute(Command::track_drop_to_playlist, static_cast<size_t>(dst_pl),
@@ -3616,6 +3831,14 @@ void NativeView::on_rbutton_up(float x, float y, bool full_native_menu) {
             if (!alive.expired() && hwnd_) invalidate();
             return;
         }
+        if (!state_.favorites_view && !state_.amber_focus_lyrics && state_.is_list_view() &&
+            !dashboard.track_header.empty() && dashboard.track_header.contains(x, y)) {
+            state_.mouse_x = x;
+            state_.mouse_y = y;
+            invoke(Command::list_columns_menu);
+            if (!alive.expired() && hwnd_) invalidate();
+            return;
+        }
         if (!state_.favorites_view && !state_.amber_focus_lyrics && state_.depth == Depth::tracks &&
             state_.detail_album_index < state_.albums.size() &&
             (!hit || hit->z <= 40) &&
@@ -3675,8 +3898,9 @@ void NativeView::on_rbutton_up(float x, float y, bool full_native_menu) {
     }
 }
 
-std::array<float*, 5> NativeView::scroll_positions() {
-    return {&state_.playlist_scroll, &state_.grid_scroll, &state_.detail_scroll, &state_.queue_scroll, &state_.fav_scroll};
+std::array<float*, 6> NativeView::scroll_positions() {
+    return {&state_.playlist_scroll, &state_.grid_scroll, &state_.detail_scroll,
+            &state_.queue_scroll, &state_.fav_scroll, &state_.list_scroll};
 }
 
 void NativeView::animate_scroll(size_t slot, float delta, float maximum, bool high_res) {
@@ -3738,7 +3962,7 @@ void NativeView::step_scroll(double dt) {
         if (state_.amber_dashboard) {
             if (i == 0) maximum = std::max(0.f, static_cast<float>(state_.playlists.size()) * dashboard.playlist_step - dashboard.playlist_rows.h);
             if (i == 1) maximum = amber_overview_max_scroll(dashboard, state_.albums.size());
-            if (i == 2 || i == 4) maximum = compute_detail_max_scroll(state_, dashboard);
+            if (i == 2 || i == 4 || i == 5) maximum = compute_detail_max_scroll(state_, dashboard);
             if (i == 3) maximum = std::max(0.f, static_cast<float>(state_.queue.size()) * dashboard.queue_step - dashboard.queue_rows.h + 12.f);
         } else {
             if (i == 0) maximum = compute_playlist_max_scroll(state_, layout);
@@ -3869,14 +4093,15 @@ void NativeView::on_wheel(int delta, bool ctrl, float x, float y) {
             scroll_list(0, 88.f, maximum);
         } else if (!state_.amber_focus_lyrics && !track_area.empty() && track_area.contains(x, y)) {
             host_->cancel_pending_navigation();
-            if (!state_.favorites_view) select_dashboard_album(state_);
+            if (!state_.favorites_view && !state_.is_list_view()) select_dashboard_album(state_);
             const float maximum = compute_detail_max_scroll(state_, dashboard);
-            scroll_list(state_.favorites_view ? 4u : 2u, 92.f, maximum);
+            const size_t slot = state_.favorites_view ? 4u : (state_.is_list_view() ? 5u : 2u);
+            scroll_list(slot, 92.f, maximum);
         } else if (dashboard.dock_volume_slider.contains(x, y) ||
             dashboard.dock_volume.contains(x, y)) {
             const float next_volume = std::clamp(state_.playback.volume + vol_step, 0.f, 1.f);
             host_->execute(Command::set_volume, 0, next_volume, state_, hwnd_, POINT{0, 0});
-        } else if (!state_.amber_focus_lyrics && state_.depth == Depth::albums &&
+        } else if (!state_.amber_focus_lyrics && !state_.favorites_view && state_.depth == Depth::albums &&
             state_.album_mode == AlbumMode::coverflow &&
             dashboard.main_panel.contains(x, y) && !dashboard.dock.contains(x, y) && !state_.albums.empty()) {
             host_->cancel_pending_navigation();
@@ -4342,6 +4567,8 @@ void NativeView::on_keydown(WPARAM vk, bool is_repeat) {
             state_.favorites_view = false;
         } else if (state_.depth == Depth::tracks) {
             back_to_albums();
+        } else if (state_.is_list_view() && (!state_.selected_track_rows.empty() || state_.focused_track_index >= 0)) {
+            state_.focus_track(-1);
         } else if (!state_.amber_dashboard && state_.album_mode == AlbumMode::grid) {
             invoke(Command::toggle_morph);
         }
@@ -4406,15 +4633,18 @@ void NativeView::on_keydown(WPARAM vk, bool is_repeat) {
         const bool queue = state_.queue_open;
         if (queue || !dashboard.track_rows.empty()) {
             const bool fav = !queue && state_.favorites_view;
-            if (!queue && !fav) select_dashboard_album(state_);
-            const Album* album = fav ? nullptr : state_.detail_album();
+            const bool list_view = !queue && !fav && state_.is_list_view();
+            if (!queue && !fav && !list_view) select_dashboard_album(state_);
+            const Album* album = (fav || list_view) ? nullptr : state_.detail_album();
             const size_t count = queue ? state_.queue.size()
                 : fav ? state_.favorite_list.size()
+                : list_view ? flat_playlist_tracks(state_).size()
                 : album ? album->tracks.size() : 0;
             int& selected = queue ? state_.selected_queue_index
                 : fav ? state_.selected_fav_index : state_.focused_track_index;
             float& scroll = queue ? state_.queue_scroll
-                : fav ? state_.fav_scroll : state_.detail_scroll;
+                : fav ? state_.fav_scroll
+                : list_view ? state_.list_scroll : state_.detail_scroll;
             const Rect viewport = queue ? (state_.amber_dashboard ? dashboard.queue_rows : layout.queue_list) : dashboard.track_rows;
             const float step = queue ? (state_.amber_dashboard ? dashboard.queue_step : layout.rows.queue) : dashboard.track_step;
             if (count && (vk == VK_UP || vk == VK_DOWN || vk == VK_HOME || vk == VK_END || vk == VK_PRIOR || vk == VK_NEXT)) {
@@ -4422,7 +4652,7 @@ void NativeView::on_keydown(WPARAM vk, bool is_repeat) {
                 if (vk == VK_HOME) next = 0;
                 else if (vk == VK_END) next = static_cast<int>(count) - 1;
                 else if (next < 0) next = vk == VK_UP || vk == VK_PRIOR ? static_cast<int>(count) - 1 : 0;
-                else if (!queue && !fav && (vk == VK_PRIOR || vk == VK_NEXT)) {
+                else if (!queue && !fav && !list_view && album && (vk == VK_PRIOR || vk == VK_NEXT)) {
                     const auto& offsets = amber_detail_track_layout(*album, step).offsets;
                     const auto end = offsets.end() - 1;
                     next = std::min(next, static_cast<int>(count) - 1);
@@ -4441,7 +4671,8 @@ void NativeView::on_keydown(WPARAM vk, bool is_repeat) {
                 next = std::clamp(next, 0, static_cast<int>(count) - 1);
                 if (!fav && !queue) state_.select_track_row(static_cast<size_t>(next), false, shift);
                 else selected = next;
-                const float top = (!queue && !fav && album) ? amber_detail_track_y(*album, static_cast<size_t>(selected), step) : (selected * step);
+                const float top = (!queue && !fav && !list_view && album)
+                    ? amber_detail_track_y(*album, static_cast<size_t>(selected), step) : (selected * step);
                 const float maximum = queue ? std::max(0.f, static_cast<float>(count) * step - viewport.h + 12.f) : compute_detail_max_scroll(state_, dashboard);
                 if (top < scroll) scroll = top;
                 else if (top + step > scroll + viewport.h) scroll = top + step - viewport.h;
@@ -4542,20 +4773,25 @@ void NativeView::on_keydown(WPARAM vk, bool is_repeat) {
         float next_vol = std::clamp(state_.playback.volume - 0.05f, 0.f, 1.f);
         host_->execute(Command::set_volume, 0, next_vol, state_, hwnd_, POINT{0, 0});
         invalidate();
-    } else if (!ctrl && !alt && !win_key && state_.depth == Depth::albums && !state_.favorites_view && state_.album_mode == AlbumMode::coverflow && !state_.lyrics_open) {
+    } else if (!ctrl && !alt && !win_key && state_.depth == Depth::albums && !state_.favorites_view &&
+               state_.album_mode == AlbumMode::coverflow && !state_.lyrics_open && !state_.amber_focus_lyrics &&
+               !state_.vol_open && !state_.queue_open && !state_.search_open && !state_.cover_lightbox_open &&
+               !state_.drawer_open && !state_.albums.empty()) {
         if (vk == VK_LEFT) {
+            host_->cancel_pending_navigation();
             set_coverflow_target(state_, state_.cf.target - 1.0, false);
             invalidate();
         } else if (vk == VK_RIGHT) {
+            host_->cancel_pending_navigation();
             set_coverflow_target(state_, state_.cf.target + 1.0, false);
             invalidate();
         } else if (vk == VK_RETURN) {
             open_album(static_cast<size_t>(state_.cf_visual_index()), !state_.amber_dashboard);
         }
     } else if (vk == VK_DELETE && !is_repeat && !ctrl && !alt && !win_key &&
-               state_.depth == Depth::tracks && !state_.favorites_view && !state_.albums.empty() &&
+               (state_.depth == Depth::tracks || state_.is_list_view()) && !state_.favorites_view && !state_.albums.empty() &&
                !state_.amber_focus_lyrics && !state_.lyrics_open && !state_.vol_open && !state_.queue_open &&
-               !state_.search_open && state_.detail_album_index < state_.albums.size()) {
+               !state_.search_open) {
         if (track_keys && state_.focused_track_index >= 0) {
             invoke(Command::delete_track, static_cast<size_t>(state_.focused_track_index));
         }
@@ -4635,7 +4871,19 @@ void NativeView::on_char(wchar_t ch) {
     const Rect bounds = panel_client_bounds(hwnd_);
     const auto dashboard = compute_amber_layout(bounds.w, bounds.h, state_);
     bool matched = false;
-    if (state_.depth == Depth::albums && !state_.albums.empty()) {
+    if (state_.is_list_view() && !state_.albums.empty()) {
+        const size_t hit = typeahead_find_playlist_track(state_, typeahead_query_);
+        if (hit != SIZE_MAX) {
+            state_.focus_track(static_cast<int>(hit));
+            focus_track_row();
+            const float y = static_cast<float>(hit) * dashboard.track_step;
+            const float max_s = compute_detail_max_scroll(state_, dashboard);
+            if (y < state_.list_scroll || y + dashboard.track_step > state_.list_scroll + dashboard.track_rows.h) {
+                state_.list_scroll = std::clamp(y - dashboard.track_rows.h * .25f, 0.f, max_s);
+            }
+            matched = true;
+        }
+    } else if (state_.depth == Depth::albums && !state_.albums.empty()) {
         const size_t hit = typeahead_find_album(state_, typeahead_query_);
         if (hit < state_.albums.size()) {
             if (state_.album_mode == AlbumMode::coverflow) {
@@ -5067,7 +5315,7 @@ LRESULT NativeView::handle_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     command = Command::fav_track_select;
                     index = static_cast<size_t>(state_.selected_fav_index);
                 } else if (!state_.queue_open && !state_.favorites_view && !state_.amber_focus_lyrics &&
-                           state_.depth == Depth::tracks && state_.focused_track_index >= 0) {
+                           (state_.depth == Depth::tracks || state_.is_list_view()) && state_.focused_track_index >= 0) {
                     command = Command::track_select;
                     index = static_cast<size_t>(state_.focused_track_index);
                 } else {
@@ -5080,7 +5328,7 @@ LRESULT NativeView::handle_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             });
             if (found != hits_.end()) on_rbutton_up(found->rect.cx(), found->rect.cy(), full_native_menu);
             else if (!state_.cover_lightbox_open && command == Command::track_select && state_.track_row_selected(index) &&
-                     state_.depth == Depth::tracks && !state_.favorites_view && !state_.queue_open && !state_.vol_open &&
+                     (state_.depth == Depth::tracks || state_.is_list_view()) && !state_.favorites_view && !state_.queue_open && !state_.vol_open &&
                      !state_.search_open && !state_.amber_focus_lyrics && !state_.lyrics_open && !state_.drawer_open &&
                      !renderer_.browsing_transition_active()) {
                 const Rect bounds = panel_client_bounds(hwnd_);

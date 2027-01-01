@@ -122,6 +122,15 @@ std::wstring sanitize_filename(std::wstring_view input) {
 
 std::wstring resolve_playback_album_key(const State& state, std::string_view track_id, const Track& t) {
     if (!track_id.empty()) {
+        if (state.playback.playing_item_index != SIZE_MAX &&
+            !state.catalog_playlist_id.empty() &&
+            state.catalog_playlist_id == state.playback.playing_playlist_id) {
+            for (const auto& alb : state.albums) {
+                for (const auto& trk : alb.tracks) {
+                    if (trk.source_index == state.playback.playing_item_index && trk.id == track_id) return alb.key;
+                }
+            }
+        }
         for (const auto& alb : state.albums) {
             for (const auto& trk : alb.tracks) {
                 if (trk.id == track_id) return alb.key;
@@ -1196,19 +1205,30 @@ public:
                 }
                 std::wstring prev_cf_key;
                 std::string prev_cf_track_id;
-                if (const Album* cfa = state.focused_cf_album()) {
-                    prev_cf_key = cfa->key;
-                    if (!cfa->tracks.empty()) prev_cf_track_id = cfa->tracks.front().id;
+                if (!state.albums.empty()) {
+                    const size_t target_idx = static_cast<size_t>(mod_int(
+                        static_cast<int>(std::llround(state.cf.target)), static_cast<int>(state.albums.size())));
+                    const Album& cfa = state.albums[target_idx];
+                    prev_cf_key = cfa.key;
+                    if (!cfa.tracks.empty()) prev_cf_track_id = cfa.tracks.front().id;
                 }
-                const double cf_rel_offset = std::clamp(state.cf.pos - state.cf.target, -1.5, 1.5);
+                const double cf_rel_offset = state.albums.empty()
+                    ? 0.0
+                    : std::clamp(state.cf.pos - state.cf.target,
+                                 -static_cast<double>(state.albums.size()),
+                                 static_cast<double>(state.albums.size()));
 
                 if (clear_sort_on_albums_ || !same_playlist) {
-                    if (clear_sort_on_albums_) state.active_sort_mode = -1;
+                    state.active_sort_mode = -1;
+                    state.active_sort_desc = false;
                     clear_sort_on_albums_ = false;
-                    if (!same_playlist) manual_track_order_albums_.clear();
+                    if (!same_playlist) {
+                        manual_track_order_albums_.clear();
+                        state.list_scroll = 0.f;
+                    }
                 }
                 // Preserve user's active sort order across background metadata/tag refreshes on the same playlist
-                if (same_playlist && state.active_sort_mode >= 0 && r.albums.size() > 1) {
+                if (same_playlist && !state.is_list_view() && state.active_sort_mode >= 0 && r.albums.size() > 1) {
                     const auto mode = static_cast<SortMode>(std::clamp(state.active_sort_mode, 0, static_cast<int>(SortMode::shuffle)));
                     if (mode != SortMode::shuffle) {
                         sort_albums(r.albums, mode, state.active_sort_desc ? SortDirection::descending : SortDirection::ascending, 0);
@@ -1243,19 +1263,25 @@ public:
                         alb.has_custom_mesh = true;
                     }
                 }
-                const Album* old_album = state.detail_album();
-                const auto replacement = state.focused_track_index < 0 ? r.albums.end() :
-                    std::find_if(r.albums.begin(), r.albums.end(), [&](const auto& album) { return album.key == prev_detail; });
-                auto same_row = [&](size_t row) {
-                    return old_album && replacement != r.albums.end() && row < old_album->tracks.size() &&
-                        row < replacement->tracks.size() && old_album->tracks[row].id == replacement->tracks[row].id &&
-                        old_album->tracks[row].source_index == replacement->tracks[row].source_index;
-                };
-                if (catalog_edit_revision_ != r.playlist_revision || state.catalog_playlist_id != r.playlist_id ||
-                    (state.focused_track_index >= 0 && !same_row(state.focused_track_index)) ||
-                    (state.track_selection_anchor >= 0 && !same_row(state.track_selection_anchor)) ||
-                    !std::all_of(state.selected_track_rows.begin(), state.selected_track_rows.end(), same_row)) {
-                    state.focus_track(-1);
+                if (state.is_list_view()) {
+                    if (catalog_edit_revision_ != r.playlist_revision || state.catalog_playlist_id != r.playlist_id) {
+                        state.focus_track(-1);
+                    }
+                } else {
+                    const Album* old_album = state.detail_album();
+                    const auto replacement = state.focused_track_index < 0 ? r.albums.end() :
+                        std::find_if(r.albums.begin(), r.albums.end(), [&](const auto& album) { return album.key == prev_detail; });
+                    auto same_row = [&](size_t row) {
+                        return old_album && replacement != r.albums.end() && row < old_album->tracks.size() &&
+                            row < replacement->tracks.size() && old_album->tracks[row].id == replacement->tracks[row].id &&
+                            old_album->tracks[row].source_index == replacement->tracks[row].source_index;
+                    };
+                    if (catalog_edit_revision_ != r.playlist_revision || state.catalog_playlist_id != r.playlist_id ||
+                        (state.focused_track_index >= 0 && !same_row(state.focused_track_index)) ||
+                        (state.track_selection_anchor >= 0 && !same_row(state.track_selection_anchor)) ||
+                        !std::all_of(state.selected_track_rows.begin(), state.selected_track_rows.end(), same_row)) {
+                        state.focus_track(-1);
+                    }
                 }
                 state.albums = std::move(r.albums);
                 state.catalog_playlist_id = r.playlist_id;
@@ -1263,12 +1289,16 @@ public:
                 catalog_edit_revision_ = r.playlist_revision;
                 state.busy = false;
                 if (!state.playback.track_id.empty()) {
-                    if (auto hit = track_album_key_cache_.find(state.playback.track_id); hit != track_album_key_cache_.end()) {
-                        if (state.playback.album_key != hit->second) {
-                            state.playback.album_key = hit->second;
-                            if (now_handle_.is_valid() && !has_art(hit->second, true)) {
-                                queue_art_request(hit->second, {now_handle_}, 0, true);
-                            }
+                    std::wstring resolved_key;
+                    if (const size_t playing_alb = find_playing_album_index(state); playing_alb < state.albums.size()) {
+                        resolved_key = state.albums[playing_alb].key;
+                    } else if (auto hit = track_album_key_cache_.find(state.playback.track_id); hit != track_album_key_cache_.end()) {
+                        resolved_key = hit->second;
+                    }
+                    if (!resolved_key.empty() && state.playback.album_key != resolved_key) {
+                        state.playback.album_key = resolved_key;
+                        if (now_handle_.is_valid() && !has_art(resolved_key, true)) {
+                            queue_art_request(resolved_key, {now_handle_}, 0, true);
                         }
                     }
                 }
@@ -1296,13 +1326,21 @@ public:
                     const bool same_detail = (album->key == prev_detail) ||
                         (!prev_detail_track_id.empty() && album->match_playback_track(prev_detail_track_id).first_row != SIZE_MAX);
                     state.detail_album_key = album->key;
-                    if (!same_detail || static_cast<size_t>(state.focused_track_index) >= album->tracks.size()) {
+                    if (state.is_list_view()) {
+                        const size_t flat_n = flat_playlist_tracks(state).size();
+                        const bool oob_sel = std::any_of(state.selected_track_rows.begin(), state.selected_track_rows.end(),
+                            [flat_n](size_t r) { return r >= flat_n; });
+                        if ((state.focused_track_index >= 0 && static_cast<size_t>(state.focused_track_index) >= flat_n) || oob_sel) {
+                            state.focus_track(-1);
+                        }
+                    } else if (!same_detail || static_cast<size_t>(state.focused_track_index) >= album->tracks.size()) {
                         state.focus_track(-1);
                         if (!same_detail) state.detail_scroll = 0.f;
                     }
                 } else {
                     state.detail_album_key.clear();
                     state.detail_scroll = 0.f;
+                    state.list_scroll = 0.f;
                     state.focus_track(-1);
                 }
                 const bool user_navigated = state.user_browse_revision != browse_rev_at_switch_;
@@ -1314,14 +1352,14 @@ public:
                         const double target_d = static_cast<double>(found_cf);
                         state.cf.target = target_d;
                         state.cf.pos = target_d + cf_rel_offset;
-                    } else if (!initial_cf_centered_ && !user_navigated && !state.playback.album_key.empty() && state.cf.target == 0.0) {
-                        for (size_t i = 0; i < n; ++i) {
-                            if (state.albums[i].key == state.playback.album_key) {
-                                state.cf.target = static_cast<double>(i);
-                                state.cf.pos = static_cast<double>(i);
-                                initial_cf_centered_ = true;
-                                break;
-                            }
+                    } else if (!initial_cf_centered_ && !user_navigated &&
+                               (!state.playback.album_key.empty() || !state.playback.track_id.empty()) &&
+                               state.cf.target == 0.0) {
+                        if (const size_t playing_alb = find_playing_album_index(state); playing_alb < n) {
+                            state.cf.target = static_cast<double>(playing_alb);
+                            state.cf.pos = static_cast<double>(playing_alb);
+                            state.cf.vel = 0.0;
+                            initial_cf_centered_ = true;
                         }
                     } else if (n < 5) {
                         state.cf.target = std::clamp(state.cf.target, 0.0, double(n - 1));
@@ -1338,6 +1376,12 @@ public:
                 if (restore_browse_pending_ && !user_navigated && preferences::restore_browse(state,
                     panel_client_bounds(window_.load(std::memory_order_acquire)), restore_sidebar_pending_)) initial_cf_centered_ = true;
                 if (startup_view_pending_ && !user_navigated && state.amber_options.view != AmberStartView::panel) apply_amber_start_view(state);
+                if (pending_cf_playback_sync_) {
+                    if (state.user_browse_revision == pending_cf_sync_browse_rev_) {
+                        sync_coverflow_to_playback(state);
+                    }
+                    pending_cf_playback_sync_ = false;
+                }
                 finish_locate(state);
                 pending_locate_.clear();
                 startup_view_pending_ = restore_browse_pending_ = restore_sidebar_pending_ = false;
@@ -1669,10 +1713,17 @@ public:
         metadb_handle_ptr now;
         if (pc->get_now_playing(now)) {
             const bool same_handle = now == now_handle_ && !last_now_id_.empty();
-            if (!same_handle || playback_dirty_) {
+            const bool occurrence_changed =
+                state.playback.playing_item_index != last_now_item_index_ ||
+                state.playback.playing_playlist_id != last_now_playlist_id_;
+            if (!same_handle || playback_dirty_ || occurrence_changed || new_track_event_) {
                 std::string now_id = media_id(now->get_path(), now->get_subsong_index());
                 now_handle_ = now;
+                const bool had_previous_track = !last_now_id_.empty();
                 const bool new_track = now_id != last_now_id_;
+                const bool track_event = std::exchange(new_track_event_, false);
+                const bool switched_track = new_track || (had_previous_track && track_event);
+                const bool started_after_startup = new_track && !had_previous_track && !restore_browse_pending_;
                 if (new_track) {
                     dynamic_stream_title_.clear();
                     dynamic_stream_artist_.clear();
@@ -1688,13 +1739,36 @@ public:
                 const bool lyric_identity_changed = new_track ||
                     state.playback.title != t.title || state.playback.artist != t.credited_artists();
                 std::wstring key;
-                if (auto kit = track_album_key_cache_.find(now_id); kit != track_album_key_cache_.end() && !kit->second.empty()) {
-                    key = kit->second;
-                } else {
-                    key = resolve_playback_album_key(state, now_id, t);
-                    if (!key.empty()) {
-                        if (track_album_key_cache_.size() >= 16384) track_album_key_cache_.clear();
-                        track_album_key_cache_[now_id] = key;
+                // Prefer exact match in current catalog (respecting playing_item_index for duplicates)
+                // before falling back to cross-playlist cache or raw track metadata.
+                if (!state.albums.empty()) {
+                    if (state.playback.playing_item_index != SIZE_MAX &&
+                        !state.catalog_playlist_id.empty() &&
+                        state.catalog_playlist_id == state.playback.playing_playlist_id) {
+                        for (const auto& alb : state.albums) {
+                            for (const auto& trk : alb.tracks) {
+                                if (trk.source_index == state.playback.playing_item_index && trk.id == now_id) {
+                                    key = alb.key;
+                                    break;
+                                }
+                            }
+                            if (!key.empty()) break;
+                        }
+                    }
+                    if (key.empty()) {
+                        for (const auto& alb : state.albums) {
+                            if (alb.match_playback_track(now_id).first_row != SIZE_MAX) {
+                                key = alb.key;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (key.empty()) {
+                    if (auto kit = track_album_key_cache_.find(now_id); kit != track_album_key_cache_.end() && !kit->second.empty()) {
+                        key = kit->second;
+                    } else {
+                        key = resolve_playback_album_key(state, now_id, t);
                     }
                 }
                 state.playback.track_id = now_id;
@@ -1727,7 +1801,18 @@ public:
                 now_track_path_ = t.path;
                 now_primary_artist_ = t.artist;
                 last_now_id_ = now_id;
+                last_now_item_index_ = state.playback.playing_item_index;
+                last_now_playlist_id_ = state.playback.playing_playlist_id;
                 playback_dirty_ = false;
+                if (switched_track || started_after_startup) {
+                    const bool synced = sync_coverflow_to_playback(state);
+                    if (state.busy || catalog_dirty_ || (!synced && state.albums.empty())) {
+                        pending_cf_playback_sync_ = true;
+                        pending_cf_sync_browse_rev_ = state.user_browse_revision;
+                    } else {
+                        pending_cf_playback_sync_ = false;
+                    }
+                }
                 state.user_lyric_offset = preferences::lyric_offset(now_id);
                 if (lyric_identity_changed) {
                     ++state.lyrics_revision;
@@ -1785,6 +1870,10 @@ public:
             dynamic_stream_artist_.clear();
             dynamic_stream_album_.clear();
             last_now_id_.clear();
+            last_now_item_index_ = SIZE_MAX;
+            last_now_playlist_id_.clear();
+            new_track_event_ = false;
+            pending_cf_playback_sync_ = false;
             waveform_requested_id_.clear();
             ++waveform_gen_;
             if (active_waveform_abort_) active_waveform_abort_->set();
@@ -2453,14 +2542,14 @@ public:
         }
         case Command::grid_quick_play:
             if (index < state.albums.size()) {
-                if (state.albums[index].key == state.playback.album_key) pc->play_or_pause();
+                if (album_matches_playback(state, state.albums[index])) pc->play_or_pause();
                 else play_album_track(state.albums[index], 0);
             }
             break;
         case Command::detail_play:
         case Command::turntable_toggle:
             if (const auto* alb = state.detail_album()) {
-                if (alb->key == state.playback.album_key) pc->play_or_pause();
+                if (album_matches_playback(state, *alb)) pc->play_or_pause();
                 else play_album_track(*alb, 0);
             }
             break;
@@ -2476,9 +2565,9 @@ public:
             break;
         case Command::track_play:
         case Command::track_play_pause: {
-            const auto* album = state.detail_album();
-            if (!album || index >= album->tracks.size() || !owns_catalog(state)) break;
-            const auto item = playlist_queue_item(album->tracks[index]);
+            const Track* trk = resolve_track_row(state, index);
+            if (!trk || !owns_catalog(state)) break;
+            const auto item = playlist_queue_item(*trk);
             if (!item) break;
             size_t playing_pl = 0, playing_item = 0;
             metadb_handle_ptr playing;
@@ -2536,13 +2625,14 @@ public:
                             insert_queue_items(state, {*entry}, value > 0.f);
                     }
                 }
-            } else if (const auto* alb = state.detail_album(); alb && owns_catalog(state)) {
+            } else if (owns_catalog(state)) {
                 const auto rows = state.track_action_rows(index);
                 std::vector<t_playback_queue_item> items;
                 items.reserve(rows.size());
                 for (auto row : rows) {
-                    if (row >= alb->tracks.size()) return;
-                    const auto item = playlist_queue_item(alb->tracks[row]);
+                    const Track* trk = resolve_track_row(state, row);
+                    if (!trk) return;
+                    const auto item = playlist_queue_item(*trk);
                     if (!item) return;
                     items.push_back(*item);
                 }
@@ -2569,8 +2659,8 @@ public:
             }
             break;
         case Command::track_fav:
-            if (const auto* alb = state.detail_album(); alb && index < alb->tracks.size()) {
-                const auto& id = alb->tracks[index].id;
+            if (const Track* trk = resolve_track_row(state, index)) {
+                const std::string id = trk->id;
                 bool next = !preferences::is_favorite(id);
                 preferences::set_favorite(id, next);
                 fav_rev_ = preferences::favorites_revision();
@@ -2730,7 +2820,11 @@ public:
                         update_fluid_target(state);
                         return true;
                     };
-                    bool located = try_album(state.detail_album_index);
+                    bool located = false;
+                    if (const size_t exact_ai = find_playing_album_index(state); exact_ai < state.albums.size()) {
+                        located = try_album(exact_ai);
+                    }
+                    if (!located) located = try_album(state.detail_album_index);
                     for (size_t ai = 0; !located && ai < state.albums.size(); ++ai) {
                         if (ai != state.detail_album_index) located = try_album(ai);
                     }
@@ -2822,13 +2916,55 @@ public:
                 state.show_notice(ui_text(state, L"当前播放列表已锁定", L"Playlist is locked"));
                 break;
             }
+            const size_t pl_count = pm->playlist_get_item_count(active_pl_index_);
+            if (state.is_list_view()) {
+                const auto& flat = flat_playlist_tracks(state);
+                if (index >= flat.size() || flat.size() < 2) break;
+                const size_t dst_row = std::min<size_t>(
+                    static_cast<size_t>(std::max(0, static_cast<int>(std::lround(value)))),
+                    flat.size() - 1);
+                if (dst_row == index) break;
+                std::vector<t_size> desired_sources;
+                std::vector<t_size> slots;
+                desired_sources.reserve(flat.size());
+                slots.reserve(flat.size());
+                bool valid_slots = true;
+                for (const auto& ref : flat) {
+                    if (ref.source_index >= pl_count) { valid_slots = false; break; }
+                    desired_sources.push_back(ref.source_index);
+                    slots.push_back(ref.source_index);
+                }
+                if (!valid_slots) break;
+                std::sort(slots.begin(), slots.end());
+                if (std::adjacent_find(slots.begin(), slots.end()) != slots.end()) break;
+                const t_size moved = desired_sources[index];
+                desired_sources.erase(desired_sources.begin() + static_cast<ptrdiff_t>(index));
+                desired_sources.insert(desired_sources.begin() + static_cast<ptrdiff_t>(dst_row), moved);
+                std::vector<t_size> order(pl_count);
+                for (size_t i = 0; i < pl_count; ++i) order[i] = i;
+                for (size_t i = 0; i < slots.size(); ++i) order[slots[i]] = desired_sources[i];
+                pm->playlist_undo_backup(active_pl_index_);
+                bool moved_ok = false;
+                {
+                    struct ScopedFlag { bool& f; ~ScopedFlag() { f = false; } } guard{internal_reorder_guard_};
+                    internal_reorder_guard_ = true;
+                    moved_ok = pm->playlist_reorder_items(active_pl_index_, order.data(), order.size());
+                }
+                if (moved_ok) {
+                    state.active_sort_mode = -1;
+                    state.focus_track(static_cast<int>(dst_row));
+                    catalog_dirty_ = true;
+                    playback_dirty_ = true;
+                    refresh(state);
+                }
+                break;
+            }
             const auto* album = state.detail_album();
             if (!album || index >= album->tracks.size()) break;
             const size_t dst_row = std::min<size_t>(
                 static_cast<size_t>(std::max(0, static_cast<int>(std::lround(value)))),
                 album->tracks.size() - 1);
             if (dst_row == index) break;
-            const size_t pl_count = pm->playlist_get_item_count(active_pl_index_);
             std::vector<t_size> desired_sources;
             std::vector<t_size> slots;
             desired_sources.reserve(album->tracks.size());
@@ -2956,11 +3092,13 @@ public:
             }
             break;
         case Command::delete_track:
-            remove_from_playlist(state, state.detail_album_index, index);
+            if (state.is_list_view()) remove_flat_tracks_from_playlist(state, index);
+            else remove_from_playlist(state, state.detail_album_index, index);
             break;
         case Command::track_context:
         case Command::fav_track_context: {
             const bool from_fav = command == Command::fav_track_context;
+            const bool from_list = !from_fav && state.is_list_view();
             std::string track_id;
             metadb_handle_list list;
             std::vector<size_t> rows, positions;
@@ -2969,6 +3107,18 @@ public:
                 if (index >= state.favorite_list.size() || index >= favorite_handles_.size() || !favorite_handles_[index].is_valid()) break;
                 track_id = state.favorite_list[index].track.id;
                 list.add_item(favorite_handles_[index]);
+            } else if (from_list) {
+                const Track* trk = playlist_track_at(state, index);
+                if (!owns_catalog(state) || !trk) break;
+                track_id = trk->id;
+                rows = state.track_action_rows(index);
+                list = track_handles(state, rows);
+                if (list.get_count() != rows.size()) break;
+                for (size_t row : rows) {
+                    const Track* rt = playlist_track_at(state, row);
+                    if (!rt) return;
+                    positions.push_back(rt->source_index);
+                }
             } else {
                 const auto* album = state.detail_album();
                 if (!owns_catalog(state) || !album || index >= album->tracks.size()) break;
@@ -2985,6 +3135,14 @@ public:
             if (alive.expired() || !choice) break;
             if (from_fav) {
                 if (index >= state.favorite_list.size() || state.favorite_list[index].track.id != track_id) break;
+            } else if (from_list) {
+                if (revision != playlist_edit_revision_ || !owns_catalog(state) || !state.is_list_view() ||
+                    state.track_action_rows(index) != rows) break;
+                for (size_t i = 0; i < rows.size(); ++i) {
+                    const Track* trk = playlist_track_at(state, rows[i]);
+                    if (!trk || trk->source_index != positions[i] ||
+                        trk->id != media_id(list[i]->get_path(), list[i]->get_subsong_index())) return;
+                }
             } else {
                 const auto* album = state.detail_album();
                 if (revision != playlist_edit_revision_ || !owns_catalog(state) || !album || album->key != album_key ||
@@ -3219,6 +3377,116 @@ public:
             update_fluid_target(state);
             break;
         }
+        case Command::sort_tracks: {
+            if (index > 4 || active_pl_index_ >= pm->get_playlist_count()) break;
+            const size_t pl_count = pm->playlist_get_item_count(active_pl_index_);
+            if (pl_count < 2) break;
+            if (pm->playlist_lock_get_filter_mask(active_pl_index_) & playlist_lock::filter_reorder) {
+                state.active_sort_mode = -1;
+                state.show_notice(ui_text(state, L"当前播放列表已锁定", L"Playlist is locked"));
+                break;
+            }
+            const bool desc = (index != 4) && (value < -0.5f);
+            auto make_sort_key = [](std::wstring_view s) {
+                if (s.empty() || s.size() > INT_MAX) return std::string{};
+                constexpr DWORD kFlags = LCMAP_SORTKEY | NORM_IGNORECASE | SORT_DIGITSASNUMBERS;
+                const int bytes = LCMapStringEx(LOCALE_NAME_USER_DEFAULT, kFlags, s.data(), static_cast<int>(s.size()),
+                    nullptr, 0, nullptr, nullptr, 0);
+                if (bytes <= 0) return std::string{};
+                std::string out(static_cast<size_t>(bytes), '\0');
+                if (LCMapStringEx(LOCALE_NAME_USER_DEFAULT, kFlags, s.data(), static_cast<int>(s.size()),
+                        reinterpret_cast<LPWSTR>(out.data()), bytes, nullptr, nullptr, 0) != bytes) return std::string{};
+                return out;
+            };
+            struct TrackSortRow {
+                t_size source = 0;
+                std::string title_key;
+                std::string artist_key;
+                std::string album_key;
+                unsigned disc = 1;
+                unsigned number = 0;
+                double duration = 0.0;
+            };
+            std::vector<TrackSortRow> rows;
+            rows.reserve(pl_count);
+            if (!state.albums.empty() && owns_catalog(state)) {
+                const auto& flat = flat_playlist_tracks(state);
+                std::vector<uint8_t> seen(pl_count, 0);
+                for (const auto& ref : flat) {
+                    if (ref.source_index >= pl_count || seen[ref.source_index]) continue;
+                    const auto& alb = state.albums[ref.album_index];
+                    const auto& trk = alb.tracks[ref.track_index];
+                    seen[ref.source_index] = 1;
+                    rows.push_back({ref.source_index, make_sort_key(trk.title),
+                        make_sort_key(trk.credited_artists()),
+                        make_sort_key(trk.album.empty() ? alb.title : trk.album),
+                        trk.disc, trk.number, trk.duration});
+                }
+                for (size_t i = 0; i < pl_count; ++i) {
+                    if (!seen[i]) rows.push_back({i, {}, {}, {}, 1, 0, 0.0});
+                }
+            } else {
+                metadb_handle_list items;
+                pm->playlist_get_all_items(active_pl_index_, items);
+                for (size_t i = 0; i < items.get_count(); ++i) {
+                    Track trk = items[i].is_valid() ? describe_handle(items[i], i) : Track{};
+                    rows.push_back({i, make_sort_key(trk.title), make_sort_key(trk.credited_artists()),
+                        make_sort_key(trk.album), trk.disc, trk.number, trk.duration});
+                }
+            }
+            if (rows.size() != pl_count) break;
+            if (index == 4) {
+                const uint64_t seed = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()) ^
+                    (++shuffle_nonce_ * 0x9E3779B97F4A7C15ull);
+                std::mt19937_64 rng(seed);
+                std::shuffle(rows.begin(), rows.end(), rng);
+            } else {
+                std::stable_sort(rows.begin(), rows.end(), [&](const TrackSortRow& a, const TrackSortRow& b) {
+                    auto cmp_str = [&](const std::string& x, const std::string& y) -> int {
+                        if (x.empty() != y.empty()) return x.empty() ? 1 : -1;
+                        return x.compare(y);
+                    };
+                    if (index == 0) {
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return desc ? (c > 0) : (c < 0);
+                        if (int c = cmp_str(a.artist_key, b.artist_key); c != 0) return c < 0;
+                    } else if (index == 1) {
+                        if (int c = cmp_str(a.artist_key, b.artist_key); c != 0) return desc ? (c > 0) : (c < 0);
+                        if (int c = cmp_str(a.album_key, b.album_key); c != 0) return c < 0;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                    } else if (index == 2) {
+                        if (int c = cmp_str(a.album_key, b.album_key); c != 0) return desc ? (c > 0) : (c < 0);
+                        if (a.disc != b.disc) return a.disc < b.disc;
+                        if (a.number != b.number) return a.number < b.number;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                    } else if (index == 3) {
+                        if (a.duration != b.duration) return desc ? (a.duration > b.duration) : (a.duration < b.duration);
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                    }
+                    return a.source < b.source;
+                });
+            }
+            std::vector<t_size> order;
+            order.reserve(pl_count);
+            for (const auto& r : rows) order.push_back(r.source);
+            pm->playlist_undo_backup(active_pl_index_);
+            bool ok = false;
+            {
+                struct ScopedFlag { bool& f; ~ScopedFlag() { f = false; } } guard{internal_reorder_guard_};
+                internal_reorder_guard_ = true;
+                ok = pm->playlist_reorder_items(active_pl_index_, order.data(), order.size());
+            }
+            if (!ok) {
+                state.active_sort_mode = -1;
+                state.show_notice(ui_text(state, L"当前播放列表无法排序", L"Unable to sort playlist"));
+                break;
+            }
+            state.focus_track(-1);
+            state.list_scroll = 0.f;
+            catalog_dirty_ = true;
+            playback_dirty_ = true;
+            refresh(state);
+            break;
+        }
         default:
             break;
         }
@@ -3329,6 +3597,7 @@ private:
 
     void cancel_pending_navigation() override {
         pending_locate_.clear();
+        pending_cf_playback_sync_ = false;
         startup_view_pending_ = restore_browse_pending_ = restore_sidebar_pending_ = false;
         initial_cf_centered_ = true;
     }
@@ -3349,17 +3618,66 @@ private:
             state.catalog_playlist_id == state.active_playlist_id && owns_browsed_playlist(state);
     }
 
+    const Track* resolve_track_row(const State& state, size_t row) const {
+        if (state.is_list_view()) return playlist_track_at(state, row);
+        const auto* album = state.detail_album();
+        return (album && row < album->tracks.size()) ? &album->tracks[row] : nullptr;
+    }
+
     metadb_handle_list track_handles(const State& state, const std::vector<size_t>& rows) const {
         metadb_handle_list items;
-        const auto* album = state.detail_album();
-        if (!album || !owns_catalog(state)) return items;
+        if (!owns_catalog(state)) return items;
         for (size_t row : rows) {
-            if (row >= album->tracks.size()) return {};
-            const auto item = playlist_queue_item(album->tracks[row]);
+            const Track* trk = resolve_track_row(state, row);
+            if (!trk) return {};
+            const auto item = playlist_queue_item(*trk);
             if (!item) return {};
             items.add_item(item->m_handle);
         }
         return items;
+    }
+
+    void remove_flat_tracks_from_playlist(State& state, size_t flat_row) {
+        if (!owns_catalog(state)) return;
+        auto pm = playlist_manager::get();
+        const size_t playlist = active_pl_index_;
+        const auto rows = state.track_action_rows(flat_row);
+        if (rows.empty()) return;
+        const auto failure = ui_text(state, L"无法从此列表移除曲目", L"Unable to remove track");
+        if (pm->playlist_lock_get_filter_mask(playlist) & playlist_lock::filter_remove) {
+            state.show_notice(failure);
+            return;
+        }
+        const size_t count = pm->playlist_get_item_count(playlist);
+        pfc::bit_array_bittable mask(count);
+        for (size_t row : rows) {
+            const Track* trk = playlist_track_at(state, row);
+            if (!trk || trk->source_index >= count || mask.get(trk->source_index)) {
+                refresh(state);
+                return;
+            }
+            metadb_handle_ptr handle;
+            if (!pm->playlist_get_item_handle(handle, playlist, trk->source_index) || !handle.is_valid() ||
+                media_id(handle->get_path(), handle->get_subsong_index()) != trk->id) {
+                refresh(state);
+                return;
+            }
+            mask.set(trk->source_index, true);
+        }
+        pm->playlist_undo_backup(playlist);
+        if (!pm->playlist_remove_items(playlist, mask)) {
+            state.show_notice(failure);
+            return;
+        }
+        const int focus = state.focused_track_index;
+        const auto before_focus = std::lower_bound(rows.begin(), rows.end(), static_cast<size_t>(std::max(0, focus))) - rows.begin();
+        const size_t remaining = flat_playlist_tracks(state).size() > rows.size()
+            ? (flat_playlist_tracks(state).size() - rows.size()) : 0u;
+        state.focus_track(remaining ? std::min(focus - static_cast<int>(before_focus), static_cast<int>(remaining) - 1) : -1);
+        catalog_dirty_ = true;
+        playback_dirty_ = true;
+        refresh(state);
+        state.show_removal_notice(ui_text(state, L"已从列表移除曲目", L"Track removed"), playlist_edit_revision_);
     }
 
     void remove_from_playlist(State& state, size_t album_index, std::optional<size_t> track_index) {
@@ -3465,7 +3783,7 @@ private:
             state.depth = Depth::albums;
             state.detail_album_key.clear();
             state.detail_album_index = 0;
-            state.detail_scroll = state.grid_scroll = 0.f;
+            state.detail_scroll = state.grid_scroll = state.list_scroll = 0.f;
             state.cf.pos = state.cf.target = state.cf.vel = 0.0;
             state.focus_track(-1);
             state.active_sort_mode = -1;
@@ -3488,7 +3806,9 @@ private:
         if (state.amber_dashboard) {
             const auto layout = compute_amber_layout(bounds.w, bounds.h, state);
             const auto* album = state.detail_album();
-            if (!layout.track_rows.empty() && album)
+            if (state.is_list_view() && !layout.track_rows.empty())
+                state.list_scroll = std::clamp(state.list_scroll, 0.f, compute_detail_max_scroll(state, layout));
+            else if (!layout.track_rows.empty() && album)
                 state.detail_scroll = std::clamp(state.detail_scroll, 0.f, compute_detail_max_scroll(state, layout));
             state.grid_scroll = std::clamp(state.grid_scroll, 0.f, amber_overview_max_scroll(layout, state.albums.size()));
             state.playlist_scroll = std::clamp(state.playlist_scroll, 0.f,
@@ -4696,6 +5016,8 @@ private:
         const float width = std::max(320.f, (bounds.right - bounds.left) * 96.f / dpi);
         const float height = std::max(280.f, (bounds.bottom - bounds.top) * 96.f / dpi);
 
+        const int cf_target_idx = state.albums.empty() ? -1
+            : mod_int(static_cast<int>(std::llround(state.cf.target)), static_cast<int>(state.albums.size()));
         const ArtViewportSig sig{
             static_cast<int>(std::lround(width)),
             static_cast<int>(std::lround(height)),
@@ -4706,6 +5028,7 @@ private:
             state.lyrics_open,
             state.sidebar_collapsed,
             state.cf_visual_index(),
+            cf_target_idx,
             state.detail_album_index,
             static_cast<int>(std::floor(state.grid_scroll / 24.f)),
             static_cast<int>(std::floor(state.playlist_scroll / 24.f)),
@@ -4777,10 +5100,21 @@ private:
                         if (auto it = album_handles_.find(album.key); it != album_handles_.end())
                             queue_art_request(album.key, it->second, 1, high_res);
                     }
+                } else if (state.album_mode == AlbumMode::list) {
+                    preload_anchor = 0;
                 } else {
                     const int count = static_cast<int>(state.albums.size());
                     const int center = state.cf_visual_index();
-                    preload_anchor = static_cast<size_t>(std::clamp(center, 0, count - 1));
+                    const int target_center = mod_int(static_cast<int>(std::llround(state.cf.target)), count);
+                    preload_anchor = static_cast<size_t>(std::clamp(target_center, 0, count - 1));
+                    if (target_center != center) {
+                        for (int offset : {0, -1, 1, -2, 2, -3, 3}) {
+                            const size_t index = static_cast<size_t>(mod_int(target_center + offset, count));
+                            const auto& album = state.albums[index];
+                            if (auto it = album_handles_.find(album.key); it != album_handles_.end())
+                                queue_art_request(album.key, it->second, 1, std::abs(offset) <= 2);
+                        }
+                    }
                     for (int offset : {0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6}) {
                         const size_t index = static_cast<size_t>(mod_int(center + offset, count));
                         const auto& album = state.albums[index];
@@ -5050,6 +5384,7 @@ private:
     // play_callback_impl_base overrides
     void on_playback_new_track(metadb_handle_ptr) override {
         playback_dirty_ = true;
+        new_track_event_ = true;
         paused_pos_ = -1.0;
         playlists_dirty_ = true;
         cached_playing_pl_ = SIZE_MAX;
@@ -5071,6 +5406,7 @@ private:
     }
     void on_playback_stop(play_control::t_stop_reason) override {
         playback_dirty_ = true;
+        new_track_event_ = false;
         paused_pos_ = -1.0;
         playlists_dirty_ = true;
         cached_playing_pl_ = SIZE_MAX;
@@ -5213,6 +5549,7 @@ private:
         int depth = -1, album_mode = -1;
         bool favorites_view = false, lyrics_open = false, sidebar_collapsed = false;
         int cf_index = -1;
+        int cf_target_index = -1;
         size_t detail_index = 0;
         int grid_bucket = 0, pl_bucket = 0;
         size_t album_count = 0, pl_count = 0;
@@ -5287,6 +5624,11 @@ private:
     std::atomic<bool> metadata_load_pending_{false};
     std::unordered_set<std::string> metadata_load_attempted_;
     std::string last_now_id_;
+    size_t last_now_item_index_ = SIZE_MAX;
+    std::string last_now_playlist_id_;
+    bool new_track_event_ = false;
+    bool pending_cf_playback_sync_ = false;
+    uint64_t pending_cf_sync_browse_rev_ = 0;
     std::vector<TrackedQueueEntry> queue_entries_;
     size_t queue_entry_sequence_ = 0;
     unsigned queue_changes_ = queue_sources_changed;

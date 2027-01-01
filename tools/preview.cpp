@@ -196,6 +196,10 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     // 8. Dual-theme showcases (Graphite Silver Dark & Silver Fog Light)
     state.theme = ThemeId::graphite_silver;
     state.depth = Depth::albums;
+    state.album_mode = AlbumMode::list;
+    state.list_scroll = 0.f;
+    snap("nora-08-list-mode.png", 1440, 900, 96.f);
+
     state.album_mode = AlbumMode::coverflow;
     state.cf.pos = 3.0;
     state.cf.target = 3.0;
@@ -206,6 +210,10 @@ int run_snapshots(const std::filesystem::path& out_dir) {
 
     state.album_mode = AlbumMode::grid;
     snap("nora-theme-silver-wall.png", 1440, 900, 96.f);
+
+    state.album_mode = AlbumMode::list;
+    state.list_scroll = 0.f;
+    snap("nora-theme-silver-list.png", 1440, 900, 96.f);
 
     state.depth = Depth::tracks;
     state.detail_album_index = 2;

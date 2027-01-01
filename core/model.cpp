@@ -213,9 +213,22 @@ void State::show_notice(std::wstring text, double seconds) {
 bool State::track_list_focused() const {
     return (focus_command == Command::none || focus_command == Command::track_select ||
             focus_command == Command::track_play_pause || focus_command == Command::track_fav) &&
-        depth == Depth::tracks && !favorites_view && !amber_focus_lyrics && !lyrics_open &&
+        (depth == Depth::tracks || is_list_view()) && !favorites_view && !amber_focus_lyrics && !lyrics_open &&
         !vol_open && !queue_open && !search_open && !drawer_open && !creating_playlist && !renaming_playlist &&
         !cover_lightbox_open && !signal_path_open;
+}
+
+size_t State::active_track_count() const {
+    if (is_list_view()) return flat_playlist_tracks(*this).size();
+    const auto* album = detail_album();
+    return album ? album->tracks.size() : 0u;
+}
+
+bool State::flat_track_is_current(size_t flat_row) const {
+    const Album* album = nullptr;
+    size_t track_index = 0;
+    if (!playlist_track_at(*this, flat_row, &album, nullptr, &track_index) || !album) return false;
+    return track_is_current(*album, track_index);
 }
 
 const Album::PlaybackMatch& Album::match_playback_track(std::string_view track_id) const {
@@ -259,19 +272,19 @@ bool State::track_row_selected(size_t row) const {
 }
 
 void State::select_track_row(size_t row, bool toggle, bool extend) {
-    const auto* album = detail_album();
-    if (!album || row >= album->tracks.size()) return;
+    const size_t track_count = active_track_count();
+    if (track_count == 0 || row >= track_count) return;
     if (!toggle && !extend) {
         focus_track(static_cast<int>(row));
         return;
     }
     ++track_selection_revision;
     if (selected_track_rows.empty() && focused_track_index >= 0 &&
-        static_cast<size_t>(focused_track_index) < album->tracks.size())
+        static_cast<size_t>(focused_track_index) < track_count)
         selected_track_rows.insert(static_cast<size_t>(focused_track_index));
     if (extend) {
-        if (track_selection_anchor < 0 || static_cast<size_t>(track_selection_anchor) >= album->tracks.size())
-            track_selection_anchor = (focused_track_index >= 0 && static_cast<size_t>(focused_track_index) < album->tracks.size())
+        if (track_selection_anchor < 0 || static_cast<size_t>(track_selection_anchor) >= track_count)
+            track_selection_anchor = (focused_track_index >= 0 && static_cast<size_t>(focused_track_index) < track_count)
                 ? focused_track_index : static_cast<int>(row);
         const auto anchor = static_cast<size_t>(track_selection_anchor);
         if (!toggle) selected_track_rows.clear();
@@ -293,18 +306,18 @@ void State::select_track_row(size_t row, bool toggle, bool extend) {
 }
 
 void State::select_all_tracks() {
-    const auto* album = detail_album();
-    if (!album || album->tracks.empty()) return;
+    const size_t track_count = active_track_count();
+    if (track_count == 0) return;
     ++track_selection_revision;
-    if (focused_track_index < 0 || static_cast<size_t>(focused_track_index) >= album->tracks.size()) focus_track(0);
+    if (focused_track_index < 0 || static_cast<size_t>(focused_track_index) >= track_count) focus_track(0);
     track_selection_anchor = focused_track_index;
     selected_track_rows.clear();
-    for (size_t i = 0; i < album->tracks.size(); ++i) selected_track_rows.insert(selected_track_rows.end(), i);
+    for (size_t i = 0; i < track_count; ++i) selected_track_rows.insert(selected_track_rows.end(), i);
 }
 
 std::vector<size_t> State::track_action_rows(size_t row) const {
-    const auto* album = detail_album();
-    if (!album || row >= album->tracks.size()) return {};
+    const size_t track_count = active_track_count();
+    if (track_count == 0 || row >= track_count) return {};
     if (selected_track_rows.contains(row)) return {selected_track_rows.begin(), selected_track_rows.end()};
     return {row};
 }
@@ -332,11 +345,12 @@ void apply_amber_start_view(State& state) {
     if (view == AmberStartView::panel || view == AmberStartView::stage_lyrics) return;
 
     state.favorites_view = false;
-    if (view == AmberStartView::overview || view == AmberStartView::gallery) {
+    if (view == AmberStartView::overview || view == AmberStartView::gallery || view == AmberStartView::list) {
         const size_t focus = state.depth == Depth::tracks && state.detail_album_index < state.albums.size()
             ? state.detail_album_index : static_cast<size_t>(std::max(0, state.cf_visual_index()));
         state.depth = Depth::albums;
-        state.album_mode = view == AmberStartView::overview ? AlbumMode::grid : AlbumMode::coverflow;
+        state.album_mode = view == AmberStartView::overview ? AlbumMode::grid
+            : (view == AmberStartView::list ? AlbumMode::list : AlbumMode::coverflow);
         if (!state.albums.empty()) {
             state.cf.pos = state.cf.target = static_cast<double>(std::min(focus, state.albums.size() - 1));
             state.cf.vel = 0.0;
@@ -553,11 +567,16 @@ void locate_playing_album(State& state, size_t album_index, Rect viewport, size_
     };
     auto sync_wall_and_coverflow = [&]() {
         // Sync CoverFlow via shortest circular path when visibly animating; snap canonically when hidden/reduced
-        const bool snap_cf = state.reduced_motion || state.depth == Depth::tracks || state.album_mode == AlbumMode::grid;
+        const bool snap_cf = state.reduced_motion || state.depth == Depth::tracks || state.album_mode != AlbumMode::coverflow;
         double cf_target = static_cast<double>(album_index);
         if (!snap_cf && state.albums.size() >= 5) {
             const int n = static_cast<int>(state.albums.size());
             cf_target = state.cf.target + wrap_delta(cf_target - state.cf.target, n);
+            if (std::abs(cf_target - state.cf.pos) > 7.0) {
+                const double dir = cf_target >= state.cf.pos ? 1.0 : -1.0;
+                state.cf.pos = cf_target - dir * 4.5;
+                state.cf.vel = 0.0;
+            }
         }
         set_coverflow_target(state, cf_target, false);
         if (snap_cf) {
@@ -579,6 +598,35 @@ void locate_playing_album(State& state, size_t album_index, Rect viewport, size_
             const float max_s = amber_overview_max_scroll(wall_layout, state.albums.size());
             const float target_y = static_cast<float>(row) * row_h - std::max(0.f, (wall_layout.overview.h - row_h) * .5f);
             state.grid_scroll = std::clamp(target_y, 0.f, max_s);
+
+            // Sync List Mode scroll so the playing track is centered in the flat playlist view
+            const auto& flat = flat_playlist_tracks(state);
+            size_t flat_idx = find_playing_flat_track_index(state);
+            if (flat_idx == SIZE_MAX && focused_track < album.tracks.size()) {
+                for (size_t fi = 0; fi < flat.size(); ++fi) {
+                    if (flat[fi].album_index == album_index && flat[fi].track_index == focused_track) {
+                        flat_idx = fi;
+                        break;
+                    }
+                }
+            }
+            if (flat_idx != SIZE_MAX) {
+                State list_probe = make_layout_probe();
+                list_probe.depth = Depth::albums;
+                list_probe.album_mode = AlbumMode::list;
+                list_probe.favorites_view = false;
+                list_probe.amber_focus_lyrics = false;
+                const auto list_layout = compute_amber_layout(viewport.w, viewport.h, list_probe);
+                if (list_layout.track_rows.h > 0.f && list_layout.track_step > 0.f) {
+                    const float content_h = static_cast<float>(flat.size()) * list_layout.track_step;
+                    const float dock_clearance = list_layout.track_rows.bottom() > list_layout.dock.y
+                        ? (list_layout.track_rows.bottom() - list_layout.dock.y + 18.f) : 0.f;
+                    const float max_list_s = std::max(0.f, content_h + dock_clearance - list_layout.track_rows.h);
+                    const float target_list_y = static_cast<float>(flat_idx) * list_layout.track_step
+                        - std::max(0.f, (list_layout.track_rows.h - list_layout.track_step) * .5f);
+                    state.list_scroll = std::clamp(target_list_y, 0.f, max_list_s);
+                }
+            }
         } else {
             const auto wall_layout = compute_layout(viewport.w, viewport.h, wall_probe);
             const float card_h = wall_layout.grid_card_w * 0.80f + 48.f + wall_layout.grid_gap_y;
@@ -615,7 +663,21 @@ void locate_playing_album(State& state, size_t album_index, Rect viewport, size_
         } else {
             state.detail_album_index = album_index;
             state.detail_album_key = album.key;
-            state.focus_track(focused_track < album.tracks.size() ? static_cast<int>(focused_track) : -1);
+            if (state.is_list_view()) {
+                size_t flat_idx = find_playing_flat_track_index(state);
+                if (flat_idx == SIZE_MAX && focused_track < album.tracks.size()) {
+                    const auto& flat = flat_playlist_tracks(state);
+                    for (size_t fi = 0; fi < flat.size(); ++fi) {
+                        if (flat[fi].album_index == album_index && flat[fi].track_index == focused_track) {
+                            flat_idx = fi;
+                            break;
+                        }
+                    }
+                }
+                state.focus_track(flat_idx != SIZE_MAX ? static_cast<int>(flat_idx) : -1);
+            } else {
+                state.focus_track(focused_track < album.tracks.size() ? static_cast<int>(focused_track) : -1);
+            }
             // Also pre-compute detail_scroll so entering Track Detail lands on the playing track
             State detail_probe = make_layout_probe();
             detail_probe.depth = Depth::tracks;
@@ -625,6 +687,15 @@ void locate_playing_album(State& state, size_t album_index, Rect viewport, size_
                 state.detail_scroll = detail_track_position(album, focused_track, dlayout).centered_scroll();
             }
         }
+        return;
+    }
+    if (mode == PlaybackLocate::reveal_track && state.is_list_view() &&
+        !state.favorites_view && !state.amber_focus_lyrics && !state.lyrics_open && focused_track < album.tracks.size()) {
+        sync_wall_and_coverflow();
+        state.detail_album_index = album_index;
+        state.detail_album_key = album.key;
+        state.focus_command = Command::locate_playing_track;
+        state.focus_index = 0;
         return;
     }
     if (mode == PlaybackLocate::reveal_track && state.depth == Depth::tracks && state.detail_album() == &album &&
@@ -654,7 +725,21 @@ void locate_playing_album(State& state, size_t album_index, Rect viewport, size_
     state.drawer_open = state.queue_open = state.vol_open = state.search_open = false;
     state.detail_album_index = album_index;
     state.detail_album_key = album.key;
-    state.focus_track(focused_track < album.tracks.size() ? static_cast<int>(focused_track) : -1);
+    if (state.is_list_view()) {
+        size_t flat_idx = find_playing_flat_track_index(state);
+        if (flat_idx == SIZE_MAX && focused_track < album.tracks.size()) {
+            const auto& flat = flat_playlist_tracks(state);
+            for (size_t fi = 0; fi < flat.size(); ++fi) {
+                if (flat[fi].album_index == album_index && flat[fi].track_index == focused_track) {
+                    flat_idx = fi;
+                    break;
+                }
+            }
+        }
+        state.focus_track(flat_idx != SIZE_MAX ? static_cast<int>(flat_idx) : -1);
+    } else {
+        state.focus_track(focused_track < album.tracks.size() ? static_cast<int>(focused_track) : -1);
+    }
     sync_wall_and_coverflow();
 }
 
@@ -697,7 +782,8 @@ void State::apply_config(const PanelConfig& config) {
     if (config.magic != 0x4E4F5241u || (config.version != 1 && config.version != 2)) return;
     sidebar_collapsed = config.sidebar_collapsed != 0;
     sidebar_progress = sidebar_collapsed ? 0.f : 1.f;
-    album_mode = config.album_mode == 1 ? AlbumMode::grid : AlbumMode::coverflow;
+    album_mode = config.album_mode == 1 ? AlbumMode::grid
+        : (config.album_mode == 2 ? AlbumMode::list : AlbumMode::coverflow);
     artifact_mode = config.artifact_mode == 1 ? ArtifactMode::sleeve : ArtifactMode::vinyl;
     sleeve_progress = artifact_mode == ArtifactMode::sleeve ? 1.f : 0.f;
     theme = normalize_theme_id(config.theme);
@@ -711,7 +797,7 @@ void State::apply_config(const PanelConfig& config) {
     amber_options_mask = config.amber_options_mask & 0xffu;
     auto has = [&](uint32_t bit) { return (amber_options_mask & bit) != 0; };
     if (has(1u)) amber_options.theme = static_cast<AmberTheme>(std::min<uint8_t>(config.amber_theme, 3));
-    if (has(2u)) amber_options.view = static_cast<AmberStartView>(std::min<uint8_t>(config.amber_view, 4));
+    if (has(2u)) amber_options.view = static_cast<AmberStartView>(std::min<uint8_t>(config.amber_view, 5));
     if (has(4u)) amber_options.lyrics = (config.amber_flags & 1u) != 0;
     if (has(8u)) amber_options.translated_lyrics = (config.amber_flags & 2u) != 0;
     if (has(16u)) amber_options.spectrum = (config.amber_flags & 4u) != 0;
@@ -844,6 +930,129 @@ CoverSlotTransform compute_coverflow_slot(double delta, int count, float tilt_x,
     return out;
 }
 
+size_t find_playing_album_index(const State& state) {
+    const size_t n = state.albums.size();
+    if (n == 0 || (state.playback.album_key.empty() && state.playback.track_id.empty())) return SIZE_MAX;
+    const bool use_occurrence = !state.playback.track_id.empty() &&
+        state.playback.playing_item_index != SIZE_MAX &&
+        !state.catalog_playlist_id.empty() &&
+        state.catalog_playlist_id == state.playback.playing_playlist_id;
+    const size_t cache_item = use_occurrence ? state.playback.playing_item_index : SIZE_MAX;
+    const std::string& cache_pl = use_occurrence ? state.catalog_playlist_id : std::string{};
+    if (state.cf_play_cache_rev == state.catalog_revision &&
+        state.cf_play_cache_albums == state.albums.data() &&
+        state.cf_play_cache_album_count == n &&
+        state.cf_play_cache_key == state.playback.album_key &&
+        state.cf_play_cache_track == state.playback.track_id &&
+        state.cf_play_cache_item == cache_item &&
+        state.cf_play_cache_pl == cache_pl) {
+        return state.cf_play_cache_idx >= 0 ? static_cast<size_t>(state.cf_play_cache_idx) : SIZE_MAX;
+    }
+
+    int found = -1;
+    // 1. Exact playlist occurrence match (disambiguates duplicate tracks across albums)
+    if (use_occurrence) {
+        for (size_t i = 0; i < n && found < 0; ++i) {
+            for (const auto& t : state.albums[i].tracks) {
+                if (t.source_index == state.playback.playing_item_index && t.id == state.playback.track_id) {
+                    found = static_cast<int>(i);
+                    break;
+                }
+            }
+        }
+    }
+    // 2. Exact album key match
+    if (found < 0 && !state.playback.album_key.empty()) {
+        for (size_t i = 0; i < n; ++i) {
+            if (state.albums[i].key == state.playback.album_key) {
+                found = static_cast<int>(i);
+                break;
+            }
+        }
+    }
+    // 3. Track ID match (resilient to multi-disc/folder/disambiguated key divergence)
+    if (found < 0 && !state.playback.track_id.empty()) {
+        for (size_t i = 0; i < n; ++i) {
+            if (state.albums[i].match_playback_track(state.playback.track_id).first_row != SIZE_MAX) {
+                found = static_cast<int>(i);
+                break;
+            }
+        }
+    }
+
+    state.cf_play_cache_rev = state.catalog_revision;
+    state.cf_play_cache_albums = state.albums.data();
+    state.cf_play_cache_album_count = n;
+    state.cf_play_cache_key = state.playback.album_key;
+    state.cf_play_cache_track = state.playback.track_id;
+    state.cf_play_cache_item = cache_item;
+    state.cf_play_cache_pl = cache_pl;
+    state.cf_play_cache_idx = found;
+    return found >= 0 ? static_cast<size_t>(found) : SIZE_MAX;
+}
+
+bool album_matches_playback(const State& state, const Album& album) {
+    if (state.playback.album_key.empty() && state.playback.track_id.empty()) return false;
+    const size_t playing_idx = find_playing_album_index(state);
+    if (!state.albums.empty()) {
+        const Album* base = state.albums.data();
+        if (&album >= base && &album < base + state.albums.size()) {
+            return playing_idx < state.albums.size() && static_cast<size_t>(&album - base) == playing_idx;
+        }
+    }
+    if (playing_idx < state.albums.size()) {
+        return album.key == state.albums[playing_idx].key;
+    }
+    return (!state.playback.album_key.empty() && album.key == state.playback.album_key) ||
+           (!state.playback.track_id.empty() && album.match_playback_track(state.playback.track_id).first_row != SIZE_MAX);
+}
+
+bool sync_coverflow_to_playback(State& state, bool force_snap) {
+    if (state.albums.empty() || state.cf.dragging) return false;
+    const size_t playing_idx = find_playing_album_index(state);
+    if (playing_idx >= state.albums.size()) return false;
+
+    const bool cf_visible = state.depth == Depth::albums &&
+        state.album_mode == AlbumMode::coverflow &&
+        !state.favorites_view &&
+        !state.amber_focus_lyrics &&
+        !state.lyrics_open;
+    const bool snap = force_snap || state.reduced_motion || !cf_visible;
+    const int n = static_cast<int>(state.albums.size());
+    const double canonical = static_cast<double>(playing_idx);
+
+    if (snap) {
+        state.cf.pos = canonical;
+        state.cf.target = canonical;
+        state.cf.vel = 0.0;
+        state.cf.auto_gliding = false;
+    } else {
+        double delta = n >= 5 ? wrap_delta(canonical - state.cf.target, n)
+                              : (canonical - state.cf.target);
+        if (std::abs(delta) > 0.005) {
+            const double next_target = state.cf.target + delta;
+            // On large playlists (e.g. shuffle jump across 50+ albums), avoid whipping past dozens of off-screen covers
+            if (n >= 5 && std::abs(next_target - state.cf.pos) > 7.0) {
+                const double dir = next_target >= state.cf.pos ? 1.0 : -1.0;
+                state.cf.pos = next_target - dir * 4.5;
+                state.cf.vel = 0.0;
+            }
+            set_coverflow_target(state, next_target, true);
+        } else if (std::abs(state.cf.target - state.cf.pos) > 0.005) {
+            state.cf.auto_gliding = true;
+        }
+    }
+    if (state.amber_dashboard && state.depth == Depth::albums && state.album_mode == AlbumMode::coverflow && snap) {
+        if (state.detail_album_key != state.albums[playing_idx].key) {
+            state.detail_scroll = 0.f;
+            state.focus_track(-1);
+        }
+        state.detail_album_index = playing_idx;
+        state.detail_album_key = state.albums[playing_idx].key;
+    }
+    return true;
+}
+
 void pause_coverflow_auto(State& state, double seconds) {
     state.cf.auto_gliding = false;
     state.cf.pause_remaining = std::max(state.cf.pause_remaining, seconds);
@@ -870,41 +1079,12 @@ void step_coverflow(State& state, double dt) {
     const int n = static_cast<int>(state.albums.size());
     if (n <= 0) return;
 
-    // After idle pause expires, smoothly return CoverFlow to the currently playing album
+    // After idle pause expires, smoothly return CoverFlow to the currently playing album (legacy panel only)
     if (!state.amber_dashboard && !state.reduced_motion && !state.lyrics_open && !state.favorites_view &&
         state.cf.pause_remaining <= 0.0 && !state.cf.auto_gliding &&
         (!state.playback.album_key.empty() || !state.playback.track_id.empty())) {
-        int playing_idx = -1;
-        int focus = state.cf_visual_index();
-        if (!state.playback.album_key.empty() && state.albums[static_cast<size_t>(focus)].key == state.playback.album_key) {
-            playing_idx = focus;
-        } else if (state.cf_play_cache_rev == state.catalog_revision &&
-                   state.cf_play_cache_key == state.playback.album_key &&
-                   state.cf_play_cache_track == state.playback.track_id) {
-            playing_idx = state.cf_play_cache_idx;
-        } else {
-            for (int i = 0; playing_idx < 0 && i < n; ++i) {
-                const auto& alb = state.albums[static_cast<size_t>(i)];
-                if (!state.playback.album_key.empty() && alb.key == state.playback.album_key) {
-                    playing_idx = i;
-                    break;
-                }
-                if (!state.playback.track_id.empty()) {
-                    for (const auto& t : alb.tracks) {
-                        if (t.id == state.playback.track_id) {
-                            playing_idx = i;
-                            break;
-                        }
-                    }
-                    if (playing_idx >= 0) break;
-                }
-            }
-            state.cf_play_cache_rev = state.catalog_revision;
-            state.cf_play_cache_key = state.playback.album_key;
-            state.cf_play_cache_track = state.playback.track_id;
-            state.cf_play_cache_idx = playing_idx;
-        }
-        if (playing_idx >= 0 && playing_idx < n && state.cf_visual_index() != playing_idx) {
+        const size_t playing_idx = find_playing_album_index(state);
+        if (playing_idx < state.albums.size() && state.cf_visual_index() != static_cast<int>(playing_idx)) {
             double d = n >= 5 ? wrap_delta(static_cast<double>(playing_idx) - state.cf.target, n)
                               : (static_cast<double>(playing_idx) - state.cf.target);
             if (std::abs(d) > 0.01) {
@@ -953,12 +1133,9 @@ void update_fluid_target(State& state, const std::array<Color, 4>* override_mesh
                 alb = state.detail_album();
             }
         }
-        if (!alb && !state.playback.album_key.empty()) {
-            for (const auto& candidate : state.albums) {
-                if (candidate.key == state.playback.album_key) {
-                    alb = &candidate;
-                    break;
-                }
+        if (!alb) {
+            if (const size_t playing_idx = find_playing_album_index(state); playing_idx < state.albums.size()) {
+                alb = &state.albums[playing_idx];
             }
         }
         if (!alb && !state.albums.empty()) alb = &state.albums.front();
@@ -1446,8 +1623,8 @@ void populate_palette_tokens(ThemePalette& p) {
     p.specular_edge = p.light ? with_alpha(p.surface_base, 0.78f) : with_alpha(p.ink_primary, 0.12f);
     p.focus_ring = with_alpha(p.accent, p.light ? 0.88f : 0.85f);
 
-    p.lyric_near_alpha = 0.62f;
-    p.lyric_mid_alpha = 0.42f;
+    p.lyric_near_alpha = 0.72f;
+    p.lyric_mid_alpha = 0.54f;
     p.lyric_far_alpha = 0.26f;
     p.lyric_trans_near_alpha = 0.54f;
     p.lyric_trans_far_alpha = 0.34f;
@@ -1505,12 +1682,12 @@ void apply_cover_harmony(ThemePalette& p, const std::array<Color, 4>& mesh) {
         const float nh = 4.52f;
         const float h_play = (h >= 1.80f && h <= 2.85f) ? (2.66f + (h - 1.80f) * 0.28f) : h;
         const float play_C = colorful ? std::clamp(src_C * 0.42f, 0.024f, 0.058f) : 0.010f;
-        p.bg_canvas = lerp_oklab(oklch_to_srgb(0.974f, 0.005f, nh, 1.f),
-            oklch_to_srgb(0.970f, 0.012f, h_play, 1.f), colorful ? 0.24f : 0.f);
-        p.surface_base = oklch_to_srgb(0.996f, 0.002f, nh, 1.f);
-        p.ink_primary = oklch_to_srgb(0.162f, 0.008f, nh, 1.f);
-        p.ink_secondary = oklch_to_srgb(0.382f, 0.008f, nh, 1.f);
-        p.ink_muted = oklch_to_srgb(0.530f, 0.006f, nh, 1.f);
+        p.bg_canvas = lerp_oklab(oklch_to_srgb(0.968f, 0.003f, nh, 1.f),
+            oklch_to_srgb(0.964f, 0.007f, h_play, 1.f), colorful ? 0.18f : 0.f);
+        p.surface_base = oklch_to_srgb(0.992f, 0.002f, nh, 1.f);
+        p.ink_primary = oklch_to_srgb(0.255f, 0.007f, nh, 1.f);
+        p.ink_secondary = oklch_to_srgb(0.430f, 0.007f, nh, 1.f);
+        p.ink_muted = oklch_to_srgb(0.545f, 0.006f, nh, 1.f);
         p.play_bg_top = oklch_to_srgb(0.245f, play_C, colorful ? h_play : nh, 1.f);
         p.play_bg_bot = oklch_to_srgb(0.172f, play_C * 0.85f, colorful ? h_play : nh, 1.f);
         p.play_ink = rgba(0xff, 0xff, 0xff, 1.f);
@@ -1525,9 +1702,9 @@ void apply_cover_harmony(ThemePalette& p, const std::array<Color, 4>& mesh) {
             oklch_to_srgb(0.105f, 0.028f, h, 1.f), colorful ? 0.44f : 0.12f);
         p.surface_base = lerp_oklab(oklch_to_srgb(0.155f, 0.014f, nh, 1.f),
             oklch_to_srgb(0.162f, 0.024f, h, 1.f), colorful ? 0.34f : 0.10f);
-        p.ink_primary = oklch_to_srgb(0.980f, 0.004f, nh, 1.f);
-        p.ink_secondary = oklch_to_srgb(0.848f, 0.007f, nh, 1.f);
-        p.ink_muted = oklch_to_srgb(0.675f, 0.008f, nh, 1.f);
+        p.ink_primary = oklch_to_srgb(0.985f, 0.004f, nh, 1.f);
+        p.ink_secondary = oklch_to_srgb(0.895f, 0.006f, nh, 1.f);
+        p.ink_muted = oklch_to_srgb(0.785f, 0.007f, nh, 1.f);
         p.play_bg_top = rgba(0xf9, 0xfa, 0xfd, 1.f);
         p.play_bg_bot = rgba(0xe8, 0xea, 0xf1, 1.f);
         p.play_ink = rgba(0x11, 0x13, 0x18, 1.f);
@@ -1597,9 +1774,9 @@ void apply_cover_harmony(ThemePalette& p, const std::array<Color, 4>& mesh) {
     };
     enforce_contrast(p.accent, 4.75f);
     if (!p.light) enforce_contrast(p.accent_bright, 5.20f);
-    enforce_contrast(p.ink_muted, 4.65f);
-    enforce_contrast(p.ink_secondary, 6.20f);
-    enforce_contrast(p.ink_primary, 10.5f);
+    enforce_contrast(p.ink_muted, p.light ? 4.55f : 5.50f);
+    enforce_contrast(p.ink_secondary, p.light ? 6.20f : 7.20f);
+    enforce_contrast(p.ink_primary, p.light ? 10.0f : 10.5f);
 
     populate_palette_tokens(p);
 }
@@ -1608,33 +1785,8 @@ ThemePalette resolve_theme_palette(const State& state) {
     ThemePalette p{};
     const ThemeId active_theme = resolve_active_theme(state);
     const Album* color_alb = nullptr;
-    const bool cache_valid = state.palette_cache_rev == state.catalog_revision &&
-        state.palette_cache_albums == state.albums.data() &&
-        state.palette_cache_album_count == state.albums.size() &&
-        state.palette_cache_key == state.playback.album_key;
-    if (cache_valid) {
-        if (!state.playback.album_key.empty() && state.palette_cache_playing_idx < state.albums.size()) {
-            const auto& cand = state.albums[state.palette_cache_playing_idx];
-            if (cand.has_custom_mesh) color_alb = &cand;
-        }
-    }
-    if (!cache_valid || (!state.playback.album_key.empty() && !color_alb)) {
-        size_t playing_idx = SIZE_MAX;
-        if (!state.playback.album_key.empty()) {
-            for (size_t i = 0; i < state.albums.size(); ++i) {
-                if (state.albums[i].key == state.playback.album_key) {
-                    playing_idx = i;
-                    break;
-                }
-            }
-        }
-        state.palette_cache_rev = state.catalog_revision;
-        state.palette_cache_albums = state.albums.data();
-        state.palette_cache_album_count = state.albums.size();
-        state.palette_cache_key = state.playback.album_key;
-        state.palette_cache_playing_idx = playing_idx;
-        state.palette_cache_first_mesh_idx = SIZE_MAX;
-        if (playing_idx < state.albums.size() && state.albums[playing_idx].has_custom_mesh) {
+    if (const size_t playing_idx = find_playing_album_index(state); playing_idx < state.albums.size()) {
+        if (state.albums[playing_idx].has_custom_mesh) {
             color_alb = &state.albums[playing_idx];
         }
     }
@@ -1642,9 +1794,9 @@ ThemePalette resolve_theme_palette(const State& state) {
         p.light = true;
         p.bg_canvas = rgba(0xf8, 0xf8, 0xfa);
         p.surface_base = rgba(0xff, 0xff, 0xff);
-        p.ink_primary = rgba(0x14, 0x14, 0x16, 1.f);
-        p.ink_secondary = rgba(0x52, 0x52, 0x58, 1.f);
-        p.ink_muted = rgba(0x7c, 0x7c, 0x84, 1.f);
+        p.ink_primary = rgba(0x23, 0x25, 0x2c, 1.f);
+        p.ink_secondary = rgba(0x52, 0x55, 0x60, 1.f);
+        p.ink_muted = rgba(0x70, 0x74, 0x80, 1.f);
         p.accent = rgba(0xc0, 0x73, 0x16, 1.f);
         p.accent_bright = rgba(0xdc, 0x8b, 0x24, 1.f);
         p.heart = rgba(0xd6, 0x45, 0x45, 1.f);
@@ -1668,9 +1820,9 @@ ThemePalette resolve_theme_palette(const State& state) {
     p.light = false;
     p.bg_canvas = rgba(0x09, 0x09, 0x0b);
     p.surface_base = rgba(0x14, 0x14, 0x18);
-    p.ink_primary = rgba(0xf8, 0xf7, 0xf4, 1.f);
-    p.ink_secondary = rgba(0xb4, 0xb2, 0xae, 1.f);
-    p.ink_muted = rgba(0x82, 0x80, 0x7c, 1.f);
+    p.ink_primary = rgba(0xf9, 0xf8, 0xf6, 1.f);
+    p.ink_secondary = rgba(0xd4, 0xd2, 0xce, 1.f);
+    p.ink_muted = rgba(0xaa, 0xa7, 0xa2, 1.f);
     p.accent = rgba(0xe8, 0xaa, 0x4c, 1.f);
     p.accent_bright = rgba(0xf8, 0xcc, 0x7c, 1.f);
     p.heart = rgba(0xe8, 0x5d, 0x5d, 1.f);
@@ -3228,6 +3380,7 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     const bool focus_lyrics = state.amber_focus_lyrics;
     const bool tracks_view = state.depth == Depth::tracks;
     const bool wall = !tracks_view && state.album_mode == AlbumMode::grid;
+    const bool list_mode = !tracks_view && state.album_mode == AlbumMode::list;
     const float dock_height = floating_dock ? 72.f : 84.f;
     const float dock_y = layout.height - dock_height;
     const float body_height = std::max(0.f, dock_y);
@@ -3313,10 +3466,11 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     const float header_pad = compact_dock ? 12.f : 26.f;
     const float chip_sz = compact_dock ? 34.f : 36.f;
     layout.main_header = {middle_x + header_pad, compact_dock ? 14.f : 19.f, middle_width - header_pad * 2.f, chip_sz};
-    // Pure content-driven top-right utilities: [Import] [Sort] [Flow<->Wall single icon toggle] (+ fixed-anchor Right Lyrics toggle)
+    // Pure content-driven top-right utilities: [Import] [Sort] | [Flow] [Grid] [List] (+ fixed-anchor Right Lyrics toggle)
     layout.view_tabs = {};
     layout.view_overview = {};
     layout.view_gallery = {};
+    layout.view_list = {};
     layout.lyrics_show_btn = {};
     layout.wall_import_btn = {};
     layout.wall_sort_btn = {};
@@ -3331,17 +3485,38 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             // Reserve space + subtle divider gap before the fixed right-corner lyrics expand button
             right_cursor = std::min(right_cursor, layout.lyrics_show_btn.x - 24.f);
         }
-        if (!tracks_view && !state.favorites_view && right_cursor - chip_sz >= layout.main_header.x + 48.f) {
-            layout.view_tabs = {right_cursor - chip_sz, layout.main_header.y, chip_sz, chip_sz};
-            if (wall) layout.view_gallery = layout.view_tabs;
-            else layout.view_overview = layout.view_tabs;
-            float next_x = layout.view_tabs.x - (chip_sz + 12.f);
-            if (wall && next_x >= layout.main_header.x + 84.f) {
-                layout.wall_sort_btn = {next_x, layout.main_header.y, chip_sz, chip_sz};
-                next_x -= (chip_sz + 12.f);
+        if (!tracks_view && !state.favorites_view) {
+            const float seg_h = compact_dock ? 30.f : 34.f;
+            const float seg_y = std::round(layout.main_header.cy() - seg_h * .5f);
+            const float pad_in = 3.f;
+            const float seg_w = compact_dock ? 32.f : 38.f;
+            const float tab_gap = 2.f;
+            const float three_w = pad_in * 2.f + seg_w * 3.f + tab_gap * 2.f;
+            const float util_sz = seg_h;
+            const float util_y = seg_y;
+            if (middle_width >= 460.f && right_cursor - three_w >= layout.main_header.x + 120.f) {
+                layout.view_tabs = {right_cursor - three_w, seg_y, three_w, seg_h};
+                const float inner_y = seg_y + pad_in;
+                const float inner_h = seg_h - pad_in * 2.f;
+                layout.view_gallery = {layout.view_tabs.x + pad_in, inner_y, seg_w, inner_h};
+                layout.view_overview = {layout.view_gallery.right() + tab_gap, inner_y, seg_w, inner_h};
+                layout.view_list = {layout.view_overview.right() + tab_gap, inner_y, seg_w, inner_h};
+            } else if (right_cursor - util_sz >= layout.main_header.x + 48.f) {
+                layout.view_tabs = {right_cursor - util_sz, util_y, util_sz, util_sz};
+                if (wall) layout.view_list = layout.view_tabs;
+                else if (list_mode) layout.view_gallery = layout.view_tabs;
+                else layout.view_overview = layout.view_tabs;
             }
-            if (next_x >= layout.main_header.x + 84.f) {
-                layout.wall_import_btn = {next_x, layout.main_header.y, chip_sz, chip_sz};
+            if (!layout.view_tabs.empty()) {
+                const float sep_gap = (layout.view_tabs.w > util_sz + 4.f) ? 10.f : 8.f;
+                float next_x = layout.view_tabs.x - sep_gap - util_sz;
+                if ((wall || list_mode) && !state.albums.empty() && next_x >= layout.main_header.x + 84.f) {
+                    layout.wall_sort_btn = {next_x, util_y, util_sz, util_sz};
+                    next_x -= (util_sz + 8.f);
+                }
+                if (next_x >= layout.main_header.x + 84.f) {
+                    layout.wall_import_btn = {next_x, util_y, util_sz, util_sz};
+                }
             }
         }
     }
@@ -3515,6 +3690,12 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
                 layout.track_rows = {detail_left - 4.f, rows_y, detail_w + 8.f, std::max(0.f, rows_bottom - rows_y)};
             }
         }
+    } else if (list_mode) {
+        layout.overview = {};
+        layout.track_header = {content.x, content.y, content.w, content.w >= 460.f ? 34.f : 28.f};
+        const float rows_y = layout.track_header.bottom() + 4.f;
+        const float rows_bottom = floating_dock ? (stage_content_bottom - 4.f) : content.bottom();
+        layout.track_rows = {content.x, rows_y, content.w, std::max(0.f, rows_bottom - rows_y)};
     } else if (!wall) {
         const Rect cf = stage_content;
         const bool wide = cf.w >= 550.f;
@@ -4540,6 +4721,96 @@ size_t typeahead_find_track(const Album& album, std::wstring_view query) {
     return fallback;
 }
 
+const std::vector<PlaylistTrackRef>& flat_playlist_tracks(const State& state) {
+    if (state.flat_tracks_cache_rev == state.catalog_revision &&
+        state.flat_tracks_cache_albums == state.albums.data() &&
+        state.flat_tracks_cache_album_count == state.albums.size()) {
+        return state.flat_tracks_cache;
+    }
+    auto& out = state.flat_tracks_cache;
+    out.clear();
+    size_t total = 0;
+    for (const auto& alb : state.albums) total += alb.tracks.size();
+    out.reserve(total);
+    for (size_t ai = 0; ai < state.albums.size(); ++ai) {
+        const auto& tracks = state.albums[ai].tracks;
+        for (size_t ti = 0; ti < tracks.size(); ++ti) {
+            out.push_back({ai, ti, tracks[ti].source_index});
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const PlaylistTrackRef& a, const PlaylistTrackRef& b) {
+        return a.source_index < b.source_index;
+    });
+    state.flat_tracks_cache_rev = state.catalog_revision;
+    state.flat_tracks_cache_albums = state.albums.data();
+    state.flat_tracks_cache_album_count = state.albums.size();
+    return out;
+}
+
+const Track* playlist_track_at(const State& state, size_t flat_row, const Album** out_album,
+                               size_t* out_album_index, size_t* out_track_index) {
+    const auto& flat = flat_playlist_tracks(state);
+    if (flat_row >= flat.size()) return nullptr;
+    const auto& ref = flat[flat_row];
+    if (ref.album_index >= state.albums.size()) return nullptr;
+    const auto& alb = state.albums[ref.album_index];
+    if (ref.track_index >= alb.tracks.size()) return nullptr;
+    if (out_album) *out_album = &alb;
+    if (out_album_index) *out_album_index = ref.album_index;
+    if (out_track_index) *out_track_index = ref.track_index;
+    return &alb.tracks[ref.track_index];
+}
+
+size_t find_playing_flat_track_index(const State& state) {
+    if ((!state.playback.playing && !state.playback.paused) || state.playback.track_id.empty()) return SIZE_MAX;
+    const auto& flat = flat_playlist_tracks(state);
+    if (state.playback.playing_item_index != SIZE_MAX) {
+        if (state.catalog_playlist_id != state.playback.playing_playlist_id) return SIZE_MAX;
+        for (size_t i = 0; i < flat.size(); ++i) {
+            const auto& ref = flat[i];
+            if (ref.source_index == state.playback.playing_item_index &&
+                ref.album_index < state.albums.size() &&
+                ref.track_index < state.albums[ref.album_index].tracks.size() &&
+                state.albums[ref.album_index].tracks[ref.track_index].id == state.playback.track_id) {
+                return i;
+            }
+        }
+        return SIZE_MAX;
+    }
+    size_t match = SIZE_MAX;
+    for (size_t i = 0; i < flat.size(); ++i) {
+        const auto& ref = flat[i];
+        if (ref.album_index < state.albums.size() &&
+            ref.track_index < state.albums[ref.album_index].tracks.size() &&
+            state.albums[ref.album_index].tracks[ref.track_index].id == state.playback.track_id) {
+            if (match != SIZE_MAX) return SIZE_MAX;
+            match = i;
+        }
+    }
+    return match;
+}
+
+size_t typeahead_find_playlist_track(const State& state, std::wstring_view query) {
+    const std::wstring q = normalize_search_text(trim_ws(query));
+    const auto& flat = flat_playlist_tracks(state);
+    if (q.empty() || flat.empty()) return SIZE_MAX;
+    const auto& index = ensure_search_index(state);
+    const bool pinyin = is_pinyin_query(q) || (q.size() == 1 && q[0] >= L'a' && q[0] <= L'z');
+    size_t fallback = SIZE_MAX;
+    for (size_t i = 0; i < flat.size(); ++i) {
+        const auto& ref = flat[i];
+        if (ref.album_index >= index.size() || ref.track_index >= index[ref.album_index].tracks.size()) continue;
+        const auto& trk = index[ref.album_index].tracks[ref.track_index];
+        if (trk.title.norm.starts_with(q) || trk.artists.norm.starts_with(q)) return i;
+        if (pinyin && (trk.title.initials.starts_with(q) || trk.artists.initials.starts_with(q))) return i;
+        if (fallback == SIZE_MAX &&
+            (trk.title.norm.find(q) != std::wstring::npos || trk.artists.norm.find(q) != std::wstring::npos)) {
+            fallback = i;
+        }
+    }
+    return fallback;
+}
+
 void State::albums_changed() {
     ++catalog_revision;
     ++track_selection_revision;
@@ -4560,6 +4831,7 @@ void State::albums_changed() {
         focused_track_index = -1;
         track_selection_anchor = -1;
         detail_scroll = 0.f;
+        list_scroll = 0.f;
         cf.pos = 0.0;
         cf.target = 0.0;
         cf.vel = 0.0;
@@ -4611,7 +4883,9 @@ void State::albums_changed() {
                 cf.vel = 0.0;
             }
         }
-        const size_t track_count = albums[detail_album_index].tracks.size();
+        const size_t track_count = is_list_view()
+            ? flat_playlist_tracks(*this).size()
+            : albums[detail_album_index].tracks.size();
         for (auto it = selected_track_rows.begin(); it != selected_track_rows.end(); ) {
             if (*it >= track_count) it = selected_track_rows.erase(it);
             else ++it;
@@ -4769,9 +5043,12 @@ float compute_detail_max_scroll(const State& state, const Layout& layout) {
 float compute_detail_max_scroll(const State& state, const AmberLayout& layout) {
     if (layout.track_rows.empty()) return 0.f;
     const auto* album = state.detail_album();
+    const bool in_list = !state.favorites_view && state.depth == Depth::albums && state.album_mode == AlbumMode::list;
     const float content_h = state.favorites_view
         ? static_cast<float>(state.favorite_list.size()) * layout.track_step
-        : album ? amber_detail_total_height(*album, layout.track_step) : 0.f;
+        : in_list
+            ? static_cast<float>(flat_playlist_tracks(state).size()) * layout.track_step
+            : album ? amber_detail_total_height(*album, layout.track_step) : 0.f;
     const float dock_clearance = layout.track_rows.bottom() > layout.dock.y
         ? (layout.track_rows.bottom() - layout.dock.y + 18.f) : 0.f;
     return std::max(0.f, content_h + dock_clearance - layout.track_rows.h);

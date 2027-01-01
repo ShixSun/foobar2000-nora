@@ -68,7 +68,7 @@ struct Pixels {
 };
 
 enum class Depth : uint8_t { albums = 0, tracks = 1 };
-enum class AlbumMode : uint8_t { coverflow = 0, grid = 1 };
+enum class AlbumMode : uint8_t { coverflow = 0, grid = 1, list = 2 };
 enum class ArtifactMode : uint8_t { vinyl = 0, sleeve = 1 };
 enum class LayoutDensity : uint8_t { comfortable = 0, compact = 1 };
 struct DensityMetrics {
@@ -351,7 +351,7 @@ struct TrackWaveform {
 };
 
 enum class AmberTheme : uint8_t { panel, dark, light, system };
-enum class AmberStartView : uint8_t { panel, gallery, overview, album, stage_lyrics };
+enum class AmberStartView : uint8_t { panel, gallery, overview, album, stage_lyrics, list };
 enum class UiLanguage : uint8_t { auto_detect = 0, zh = 1, en = 2 };
 
 struct AmberOptions {
@@ -506,6 +506,7 @@ enum class Command : uint16_t {
     toggle_density,
     amber_overview,
     amber_gallery,
+    amber_list,
     amber_album,
     amber_tracks,
     amber_stage,
@@ -547,7 +548,17 @@ enum class Command : uint16_t {
     search_activate,
     search_clear,
     search_filter,
+    sort_tracks,
+    list_columns_menu,
+    toggle_list_column,
 };
+
+constexpr uint8_t kListColAlbum    = 1u << 0;
+constexpr uint8_t kListColFormat   = 1u << 1;
+constexpr uint8_t kListColFavorite = 1u << 2;
+constexpr uint8_t kListColDuration = 1u << 3;
+constexpr uint8_t kListColYear     = 1u << 4;
+constexpr uint8_t kListColAll      = kListColAlbum | kListColFormat | kListColFavorite | kListColDuration | kListColYear;
 
 enum class ScrollTarget : uint8_t {
     none = 0,
@@ -560,6 +571,12 @@ enum class ScrollTarget : uint8_t {
 struct FavoriteRow {
     size_t album_index = 0;
     size_t track_index = 0;
+};
+
+struct PlaylistTrackRef {
+    size_t album_index = 0;
+    size_t track_index = 0;
+    size_t source_index = 0;
 };
 
 struct FavoriteEntry {
@@ -761,6 +778,7 @@ struct AmberLayout {
     Rect view_tabs;
     Rect view_gallery;
     Rect view_overview;
+    Rect view_list;
     Rect search_btn;
     Rect locate_btn;
     Rect fullscreen_btn;
@@ -973,7 +991,12 @@ struct State {
     uint64_t track_selection_revision = 1;
     std::set<size_t> selected_track_rows;
     bool track_list_focused() const;
+    bool is_list_view() const {
+        return amber_dashboard && !favorites_view && depth == Depth::albums && album_mode == AlbumMode::list;
+    }
+    size_t active_track_count() const;
     bool track_is_current(const Album& album, size_t row) const;
+    bool flat_track_is_current(size_t flat_row) const;
     void focus_track(int index);
     void select_track_row(size_t row, bool toggle, bool extend);
     void select_all_tracks();
@@ -984,6 +1007,7 @@ struct State {
     int selected_fav_index = -1;
     int active_sort_mode = -1;
     bool active_sort_desc = false;
+    uint8_t list_columns = kListColAll;
     ScrollTarget active_scrollbar = ScrollTarget::none;
 
     size_t detail_album_index = 0;
@@ -1004,6 +1028,7 @@ struct State {
 
     float playlist_scroll = 0.f;
     float grid_scroll = 0.f;
+    float list_scroll = 0.f;
     float detail_scroll = 0.f;
     DetailScrollLayout detail_scroll_layout;
     std::map<std::pair<std::string, std::wstring>, DetailScrollAnchor> album_scroll_positions;
@@ -1036,15 +1061,17 @@ struct State {
     mutable const Album* favorite_cache_albums = nullptr;
     mutable size_t favorite_cache_album_count = 0;
     mutable std::vector<FavoriteRow> favorite_cache;
-    mutable uint64_t palette_cache_rev = UINT64_MAX;
-    mutable const Album* palette_cache_albums = nullptr;
-    mutable size_t palette_cache_album_count = 0;
-    mutable std::wstring palette_cache_key;
-    mutable size_t palette_cache_playing_idx = SIZE_MAX;
-    mutable size_t palette_cache_first_mesh_idx = SIZE_MAX;
+    mutable uint64_t flat_tracks_cache_rev = UINT64_MAX;
+    mutable const Album* flat_tracks_cache_albums = nullptr;
+    mutable size_t flat_tracks_cache_album_count = 0;
+    mutable std::vector<PlaylistTrackRef> flat_tracks_cache;
     mutable uint64_t cf_play_cache_rev = UINT64_MAX;
+    mutable const Album* cf_play_cache_albums = nullptr;
+    mutable size_t cf_play_cache_album_count = 0;
     mutable std::wstring cf_play_cache_key;
     mutable std::string cf_play_cache_track;
+    mutable std::string cf_play_cache_pl;
+    mutable size_t cf_play_cache_item = SIZE_MAX;
     mutable int cf_play_cache_idx = -1;
     std::wstring status_notice;
     double status_notice_timer = 0.0;
@@ -1095,6 +1122,9 @@ double mod_double(double value, double n);
 double wrap_delta(double raw, int n);
 
 CoverSlotTransform compute_coverflow_slot(double delta, int count, float tilt_x = 0.f, float tilt_y = 0.f);
+size_t find_playing_album_index(const State& state);
+bool album_matches_playback(const State& state, const Album& album);
+bool sync_coverflow_to_playback(State& state, bool force_snap = false);
 void set_coverflow_target(State& state, double next_target, bool is_auto = false);
 void pause_coverflow_auto(State& state, double seconds = 5.5);
 void step_coverflow(State& state, double dt);
@@ -1166,6 +1196,11 @@ bool is_pinyin_query(std::wstring_view query);
 void update_search_results(State& state);
 size_t typeahead_find_album(const State& state, std::wstring_view query);
 size_t typeahead_find_track(const Album& album, std::wstring_view query);
+size_t typeahead_find_playlist_track(const State& state, std::wstring_view query);
+const std::vector<PlaylistTrackRef>& flat_playlist_tracks(const State& state);
+const Track* playlist_track_at(const State& state, size_t flat_row, const Album** out_album = nullptr,
+                               size_t* out_album_index = nullptr, size_t* out_track_index = nullptr);
+size_t find_playing_flat_track_index(const State& state);
 const std::vector<FavoriteRow>& collect_favorite_tracks(const State& state);
 float compute_playlist_max_scroll(const State& state, const Layout& layout);
 float compute_grid_max_scroll(const State& state, const Layout& layout);

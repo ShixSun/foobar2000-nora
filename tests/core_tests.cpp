@@ -431,13 +431,29 @@ int main() {
             const auto cover = compute_amber_layout(width, 900.f, browse);
             browse.album_mode = AlbumMode::grid;
             const auto wall_l = compute_amber_layout(width, 900.f, browse);
+            browse.album_mode = AlbumMode::list;
+            const auto list_l = compute_amber_layout(width, 900.f, browse);
             browse.depth = Depth::tracks;
             const auto tracks = compute_amber_layout(width, 900.f, browse);
-            navigation_clear &= !cover.view_tabs.empty() && tracks.view_tabs.empty() &&
-                !cover.view_overview.empty() && cover.view_gallery.empty() &&
-                !wall_l.view_gallery.empty() && wall_l.view_overview.empty() &&
-                cover.view_overview.right() <= cover.main_panel.right() &&
-                !tracks.stage_back.empty();
+            const bool wide_switcher = cover.main_panel.w >= 460.f &&
+                (cover.view_tabs.w > cover.view_tabs.h + 1.f);
+            if (wide_switcher) {
+                navigation_clear &= !cover.view_tabs.empty() && !wall_l.view_tabs.empty() && !list_l.view_tabs.empty() &&
+                    tracks.view_tabs.empty() &&
+                    !cover.view_gallery.empty() && !cover.view_overview.empty() && !cover.view_list.empty() &&
+                    cover.view_gallery.right() < cover.view_overview.x &&
+                    cover.view_overview.right() < cover.view_list.x &&
+                    cover.view_list.right() <= cover.main_panel.right() &&
+                    !tracks.stage_back.empty();
+            } else {
+                navigation_clear &= !cover.view_tabs.empty() && !wall_l.view_tabs.empty() && !list_l.view_tabs.empty() &&
+                    tracks.view_tabs.empty() &&
+                    !cover.view_overview.empty() && cover.view_gallery.empty() && cover.view_list.empty() &&
+                    !wall_l.view_list.empty() && wall_l.view_gallery.empty() && wall_l.view_overview.empty() &&
+                    !list_l.view_gallery.empty() && list_l.view_overview.empty() && list_l.view_list.empty() &&
+                    cover.view_overview.right() <= cover.main_panel.right() &&
+                    !tracks.stage_back.empty();
+            }
             if (!cover.meter_panel.empty()) {
                 const float meter_limit = cover.lyrics_panel.empty() ? cover.playlist_panel.bottom() : cover.lyrics_panel.bottom();
                 instruments_clear &= cover.spectrum_plot.bottom() < cover.meter_face.y &&
@@ -2343,6 +2359,178 @@ int main() {
             update_search_results(mix);
             check(mix.search_results.size() == 1 && mix.search_results[0].track_id == "t1",
                   "Recent search filter supports Pinyin initials matching");
+        }
+
+        // CoverFlow playback-switch synchronization & exact duplicate-track album matching
+        {
+            State cfs{};
+            cfs.amber_dashboard = true;
+            cfs.depth = Depth::albums;
+            cfs.album_mode = AlbumMode::coverflow;
+            cfs.active_playlist_id = cfs.catalog_playlist_id = "pl-cf";
+            for (int i = 0; i < 20; ++i) {
+                Album a{};
+                a.key = L"cf-alb-" + std::to_wstring(i);
+                a.title = L"CF Album " + std::to_wstring(i);
+                Track t{};
+                t.id = (i == 2 || i == 15) ? "dup-track" : ("trk-" + std::to_string(i));
+                t.source_index = static_cast<size_t>(i);
+                t.title = L"Track " + std::to_wstring(i);
+                a.tracks.push_back(t);
+                cfs.albums.push_back(std::move(a));
+            }
+            cfs.albums_changed();
+            cfs.playback.playing = true;
+            cfs.playback.playing_playlist_id = "pl-cf";
+            cfs.playback.track_id = "dup-track";
+            cfs.playback.playing_item_index = 15;
+            cfs.playback.album_key = L"stale-fallback-key";
+            check(find_playing_album_index(cfs) == 15u &&
+                  album_matches_playback(cfs, cfs.albums[15]) &&
+                  !album_matches_playback(cfs, cfs.albums[2]),
+                  "find_playing_album_index disambiguates duplicate tracks by playlist occurrence even with stale album_key");
+
+            // Visible CoverFlow smoothly glides along shortest circular arc without bumping user_browse_revision
+            cfs.cf.pos = cfs.cf.target = 0.0;
+            cfs.cf.vel = 0.0;
+            const uint64_t rev_before = cfs.user_browse_revision;
+            check(sync_coverflow_to_playback(cfs), "sync_coverflow_to_playback locates the playing album");
+            check(cfs.user_browse_revision == rev_before && cfs.cf.auto_gliding &&
+                  std::abs(cfs.cf.target - (-5.0)) < 0.01,
+                  "CoverFlow playback sync glides along shortest wrapped arc without marking manual browse");
+            for (int step = 0; step < 240; ++step) step_coverflow(cfs, 1.0 / 60.0);
+            check(cfs.cf_visual_index() == 15 && std::abs(cfs.cf.pos - cfs.cf.target) < 0.01,
+                  "CoverFlow glide settles cleanly on newly playing album");
+
+            // Large jump (>7 covers away) starts near destination and settles without whipping across all albums
+            cfs.playback.track_id = "trk-5";
+            cfs.playback.playing_item_index = 5;
+            cfs.playback.album_key = cfs.albums[5].key;
+            check(sync_coverflow_to_playback(cfs) && std::abs(cfs.cf.target - cfs.cf.pos) <= 4.6,
+                  "large CoverFlow playback jump caps initial glide travel cleanly");
+            for (int step = 0; step < 240; ++step) step_coverflow(cfs, 1.0 / 60.0);
+            check(cfs.cf_visual_index() == 5, "large CoverFlow playback jump settles on destination album");
+
+            // Active drag must never be interrupted by playback sync
+            cfs.cf.dragging = true;
+            cfs.playback.track_id = "trk-8";
+            cfs.playback.playing_item_index = 8;
+            cfs.playback.album_key = cfs.albums[8].key;
+            check(!sync_coverflow_to_playback(cfs) && cfs.cf_visual_index() == 5,
+                  "sync_coverflow_to_playback never interrupts an active CoverFlow drag");
+            cfs.cf.dragging = false;
+
+            // Hidden CoverFlow (Album Wall or Stage Lyrics) snaps directly so returning shows the playing album
+            cfs.album_mode = AlbumMode::grid;
+            check(sync_coverflow_to_playback(cfs) && cfs.cf_visual_index() == 8 &&
+                  std::abs(cfs.cf.pos - 8.0) < 0.001 && !cfs.cf.auto_gliding,
+                  "sync_coverflow_to_playback snaps cleanly while CoverFlow is hidden in Album Wall");
+        }
+
+        // List Mode flat track model, layout, config round-trip, typeahead, and locate sync
+        {
+            State ls{};
+            ls.amber_dashboard = true;
+            ls.depth = Depth::albums;
+            ls.album_mode = AlbumMode::list;
+            ls.active_playlist_id = ls.catalog_playlist_id = "pl-list";
+            Album a0{};
+            a0.key = L"la0";
+            a0.title = L"Midnight Tape";
+            a0.artist = L"Sora";
+            Track t0{};
+            t0.id = "lt-0";
+            t0.source_index = 2;
+            t0.title = L"Zebra Night";
+            t0.artist = L"Sora";
+            t0.duration = 210.0;
+            Track t1{};
+            t1.id = "lt-1";
+            t1.source_index = 0;
+            t1.title = L"Amber Dawn";
+            t1.artist = L"Sora";
+            t1.duration = 180.0;
+            a0.tracks = {t0, t1};
+
+            Album a1{};
+            a1.key = L"la1";
+            a1.title = L"Untitled";
+            a1.artist = L"Ken";
+            Track t2{};
+            t2.id = "lt-2";
+            t2.source_index = 1;
+            t2.title = L"Glass Harbor";
+            t2.artist = L"Ken";
+            t2.duration = 240.0;
+            a1.tracks = {t2};
+            ls.albums = {a0, a1};
+            ls.albums_changed();
+
+            const auto& flat = flat_playlist_tracks(ls);
+            check(flat.size() == 3 &&
+                  playlist_track_at(ls, 0)->id == "lt-1" &&
+                  playlist_track_at(ls, 1)->id == "lt-2" &&
+                  playlist_track_at(ls, 2)->id == "lt-0",
+                  "flat_playlist_tracks preserves native playlist source_index order across albums");
+
+            check(typeahead_find_playlist_track(ls, L"gla") == 1 &&
+                  typeahead_find_playlist_track(ls, L"zeb") == 2,
+                  "typeahead_find_playlist_track locates flat tracks by title or artist");
+
+            ls.playback.playing = true;
+            ls.playback.playing_playlist_id = "pl-list";
+            ls.playback.track_id = "lt-0";
+            ls.playback.playing_item_index = 2;
+            check(find_playing_flat_track_index(ls) == 2u && ls.flat_track_is_current(2) && !ls.flat_track_is_current(0),
+                  "find_playing_flat_track_index and flat_track_is_current match the active track in List Mode");
+
+            const auto ll = compute_amber_layout(1440.f, 900.f, ls);
+            check(!ll.view_gallery.empty() && !ll.view_overview.empty() && !ll.view_list.empty() &&
+                  !ll.wall_import_btn.empty() && !ll.wall_sort_btn.empty() &&
+                  ll.wall_import_btn.right() < ll.wall_sort_btn.x &&
+                  ll.wall_sort_btn.right() < ll.view_tabs.x &&
+                  !ll.track_header.empty() && !ll.track_rows.empty() &&
+                  ll.overview.empty() && ll.cover_stage.empty() && ll.stage_art.empty(),
+                  "List Mode exposes header switcher + sort + editorial track table without cover stage");
+
+            // Scroll limit & locate_playing_album in List Mode
+            for (int i = 3; i < 45; ++i) {
+                Track extra{};
+                extra.id = "lt-" + std::to_string(i);
+                extra.source_index = static_cast<size_t>(i);
+                extra.title = L"Track " + std::to_wstring(i);
+                extra.artist = L"Artist";
+                extra.duration = 200.0;
+                ls.albums[1].tracks.push_back(extra);
+            }
+            ls.albums_changed();
+            const float list_max = compute_detail_max_scroll(ls, ll);
+            check(list_max > 0.f && ls.active_track_count() == 45u,
+                  "compute_detail_max_scroll computes scrollable height for List Mode");
+            ls.playback.track_id = "lt-40";
+            ls.playback.playing_item_index = 40;
+            ls.list_scroll = 0.f;
+            locate_playing_album(ls, 1, {0.f, 0.f, 1440.f, 900.f}, 39);
+            check(ls.is_list_view() && ls.list_scroll > 0.f && ls.focused_track_index == 40,
+                  "locate_playing_album scrolls and focuses the playing flat track in List Mode");
+            ls.list_scroll = 0.f;
+            locate_playing_album(ls, 1, {0.f, 0.f, 1440.f, 900.f}, 39, PlaybackLocate::reveal_track);
+            check(ls.is_list_view() && ls.depth == Depth::albums && ls.list_scroll > 0.f,
+                  "locate_playing_album reveal_track preserves List Mode and centers playing track");
+
+            // PanelConfig round-trip + StartView::list
+            ls.amber_options.view = AmberStartView::list;
+            ls.amber_options_mask |= 2u;
+            PanelConfig cfg = ls.to_config();
+            State restored{};
+            restored.apply_config(cfg);
+            check(restored.album_mode == AlbumMode::list && restored.amber_options.view == AmberStartView::list,
+                  "PanelConfig round-trips AlbumMode::list and AmberStartView::list");
+            restored.album_mode = AlbumMode::coverflow;
+            restored.depth = Depth::tracks;
+            apply_amber_start_view(restored);
+            check(restored.depth == Depth::albums && restored.album_mode == AlbumMode::list && !restored.amber_focus_lyrics,
+                  "apply_amber_start_view applies AmberStartView::list cleanly");
         }
     }
 

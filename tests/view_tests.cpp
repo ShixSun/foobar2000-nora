@@ -2696,6 +2696,146 @@ int main() {
             nv.renderer().snapshot({}, 1440, 900, ns, {}, 96.f, &nhits, true);
             check(std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::grid_card; }),
                   "rapid multi-view transitions settle cleanly without blocking input");
+
+            // CoverFlow automatically follows playback bar track switches across albums (both visible glide and hidden snap)
+            {
+                nv.invoke(Command::amber_gallery);
+                ns.reduced_motion = false;
+                const std::wstring start_alb = ns.playback.album_key;
+                int guard = 0;
+                while (ns.playback.album_key == start_alb && guard++ < 24) {
+                    nv.invoke(Command::next_track);
+                }
+                check(ns.playback.album_key != start_alb, "next_track advances playback to another album");
+                for (int step = 0; step < 180; ++step) nv.step(1.0 / 60.0);
+                const Album* focused = ns.focused_cf_album();
+                check(focused && album_matches_playback(ns, *focused),
+                      "CoverFlow glides to the newly playing album when playback switches in the dock");
+
+                // Switch to Album Wall, advance to yet another album, then return to CoverFlow -> immediately on playing album
+                nv.invoke(Command::amber_overview);
+                const std::wstring second_alb = ns.playback.album_key;
+                guard = 0;
+                while (ns.playback.album_key == second_alb && guard++ < 24) {
+                    nv.invoke(Command::next_track);
+                }
+                nv.invoke(Command::amber_gallery);
+                const Album* after_wall = ns.focused_cf_album();
+                check(after_wall && album_matches_playback(ns, *after_wall),
+                      "CoverFlow stays synced with playback switches that occurred while viewing Album Wall");
+
+                // Stage Lyrics over CoverFlow: Left/Right seeks playback instead of moving hidden CoverFlow, Enter stays in Stage Lyrics
+                nv.invoke(Command::amber_stage);
+                const double cf_in_stage = ns.cf.target;
+                ns.playback.elapsed = 20.0;
+                SendMessageW(nv.window(), WM_KEYDOWN, VK_RIGHT, 0);
+                SendMessageW(nv.window(), WM_KEYDOWN, VK_RETURN, 0);
+                check(ns.amber_focus_lyrics && std::abs(ns.cf.target - cf_in_stage) < 0.01 && ns.playback.elapsed > 24.0,
+                      "Stage Lyrics over CoverFlow seeks on Right arrow and ignores Enter without disturbing CoverFlow");
+
+                // Exiting Stage Lyrics via locate_now_playing is not treated as already-here
+                nv.invoke(Command::locate_now_playing);
+                check(!ns.amber_focus_lyrics && !ns.locate_pulse_already_here,
+                      "locate_now_playing from Stage Lyrics exits cleanly without false already-here pulse");
+
+                // Favorites view header wheel does not scroll hidden CoverFlow behind Favorites
+                nv.invoke(Command::toggle_favorites_view);
+                const double cf_in_fav = ns.cf.target;
+                POINT fav_pt{720, 120};
+                ClientToScreen(nv.window(), &fav_pt);
+                SendMessageW(nv.window(), WM_MOUSEWHEEL, MAKEWPARAM(0, -WHEEL_DELTA), MAKELPARAM(fav_pt.x, fav_pt.y));
+                check(ns.favorites_view && std::abs(ns.cf.target - cf_in_fav) < 0.01,
+                      "wheel over Favorites header does not move hidden CoverFlow");
+                nv.invoke(Command::toggle_favorites_view);
+
+                // List Mode view switching, hit targets, track playback, favorite, multi-select, sort, delete, and empty onboarding
+                nv.invoke(Command::amber_list);
+                check(ns.is_list_view() && ns.album_mode == AlbumMode::list && ns.depth == Depth::albums,
+                      "amber_list activates List Mode cleanly");
+                ns.list_scroll = 0.f;
+                nv.renderer().snapshot({}, 1440, 900, ns, {}, 96.f, &nhits);
+                const bool has_gal = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::amber_gallery; });
+                const bool has_ov = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::amber_overview; });
+                const bool has_ls = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::amber_list; });
+                const bool has_sel = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::track_select && h.index == 0u; });
+                const bool has_fav = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::track_fav && h.index == 0u; });
+                const bool has_sort = std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::album_sort_menu; });
+                check(has_gal && has_ov && has_ls,
+                      "List Mode renders 3-icon header switcher hits");
+                check(has_sort, "List Mode renders header sort control hit");
+                check(has_sel && has_fav,
+                      "List Mode renders interactive editorial track row and favorite hits");
+
+                const size_t flat_count_before = flat_playlist_tracks(ns).size();
+                check(flat_count_before > 3u, "List Mode preview playlist contains multiple flat tracks");
+                const std::string target_id = playlist_track_at(ns, 1)->id;
+                nv.invoke(Command::track_play, 1);
+                check(ns.playback.track_id == target_id && ns.flat_track_is_current(1),
+                      "playing a row in List Mode starts that exact playlist track");
+
+                const bool fav_before = ns.favorites.contains(target_id);
+                nv.invoke(Command::track_fav, 1);
+                check(ns.favorites.contains(target_id) != fav_before,
+                      "toggling favorite in List Mode updates track favorite state");
+
+                ns.select_track_row(0, false, false);
+                ns.select_track_row(2, false, true);
+                check(ns.selected_track_rows.size() == 3u && ns.track_row_selected(1),
+                      "Shift range selection works across flat tracks in List Mode");
+
+                // Regression: playback moving CoverFlow to a different album must not wipe List Mode multi-selection on play/click
+                if (ns.albums.size() >= 2) {
+                    ns.detail_album_index = 0;
+                    ns.detail_album_key = ns.albums[0].key;
+                    ns.cf.pos = ns.cf.target = 1.0;
+                    nv.invoke(Command::track_play, 1);
+                    check(ns.selected_track_rows.size() == 3u && ns.track_row_selected(0) && ns.track_row_selected(2),
+                          "List Mode preserves multi-selection when CoverFlow points at a different album");
+                }
+
+                // Regression: amber_overview and amber_gallery exit focused lyrics cleanly
+                ns.amber_focus_lyrics = true;
+                nv.invoke(Command::amber_overview);
+                check(!ns.amber_focus_lyrics && ns.album_mode == AlbumMode::grid,
+                      "amber_overview exits focused lyrics cleanly");
+                ns.amber_focus_lyrics = true;
+                nv.invoke(Command::amber_gallery);
+                check(!ns.amber_focus_lyrics && ns.album_mode == AlbumMode::coverflow,
+                      "amber_gallery exits focused lyrics cleanly");
+                nv.invoke(Command::amber_list);
+
+                nv.invoke(Command::sort_tracks, 0);
+                check(flat_playlist_tracks(ns).size() == flat_count_before,
+                      "sort_tracks sorts flat playlist tracks without dropping entries");
+
+                // List Mode column customization: toggle Favorite off hides heart hit, reset restores all columns
+                check(ns.list_columns == kListColAll, "List Mode defaults to all columns enabled");
+                nv.invoke(Command::toggle_list_column, 2); // kListColFavorite
+                check((ns.list_columns & kListColFavorite) == 0,
+                      "toggle_list_column disables Favorite column bit");
+                ns.list_scroll = 0.f;
+                nv.renderer().snapshot({}, 1440, 900, ns, {}, 96.f, &nhits);
+                check(std::none_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::track_fav; }),
+                      "disabling Favorite column hides heart hit targets in List Mode");
+                nv.invoke(Command::toggle_list_column, SIZE_MAX);
+                check(ns.list_columns == kListColAll,
+                      "toggle_list_column with SIZE_MAX resets all List Mode columns");
+
+                ns.focus_track(0);
+                nv.invoke(Command::delete_track, 0);
+                check(flat_playlist_tracks(ns).size() == flat_count_before - 1u,
+                      "delete_track removes the targeted row in List Mode");
+
+                // Empty List Mode shows dual Add Folder + Add Files onboarding and hides Sort button
+                State empty_list = ns;
+                empty_list.albums.clear();
+                empty_list.albums_changed();
+                nv.renderer().snapshot({}, 1440, 900, empty_list, {}, 96.f, &nhits);
+                check(std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::browse_add_folder; }) &&
+                      std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::browse_add_files && h.rect.y > 100.f; }) &&
+                      std::none_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::album_sort_menu; }),
+                      "empty List Mode displays minimalist onboarding and hides Sort button");
+            }
             nv.destroy();
         }
     }

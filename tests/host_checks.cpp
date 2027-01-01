@@ -2422,6 +2422,9 @@ private:
                 view_->state().album_mode = amber::AlbumMode::grid;
                 view_->state().artifact_mode = amber::ArtifactMode::sleeve;
                 view_->state().theme = amber::ThemeId::silver_fog;
+                view_->state().amber_options.theme = amber::AmberTheme::light;
+                view_->state().amber_options_mask |= 1u;
+                amber::preferences::set_amber_options(view_->state().amber_options);
                 view_->host().save_settings(view_->state());
                 view_->host().save_browse(view_->state());
                 amber::preferences::flush();

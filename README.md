@@ -11,7 +11,7 @@ English | [简体中文](README.zh-CN.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#requirements)
 [![License](https://img.shields.io/github/license/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component)
+[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component)
 [![Download Bundle ZIP](https://img.shields.io/badge/Download-foobar2000--Nora%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-Nora.zip)
 
 ![Nora for foobar2000 CoverFlow](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
@@ -20,12 +20,13 @@ English | [简体中文](README.zh-CN.md)
 
 ## Screenshots
 
-![Track Details, Stage Lyrics, and Album Wall](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
+![Track Details, Stage Lyrics, Album Wall, and List Mode](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
 <p align="center">
   <a href="docs/images/coverflow-main.jpg">CoverFlow</a> |
   <a href="docs/images/track-detail-main.jpg">Track Details</a> |
   <a href="docs/images/album-wall-main.jpg">Album Wall</a> |
+  <a href="docs/images/list-mode-main.jpg">List Mode</a> |
   <a href="docs/images/stage-lyrics-main.jpg">Stage Lyrics</a>
 </p>
 
@@ -33,7 +34,7 @@ English | [简体中文](README.zh-CN.md)
 
 | Feature | Highlights |
 | --- | --- |
-| Views | Symmetric 3D CoverFlow with studio vinyl peek, open-air Album Wall with drag reordering, Track Details, and Stage Lyrics |
+| Views | Symmetric 3D CoverFlow with studio vinyl peek, open-air Album Wall with drag reordering, editorial List Mode with track sorting, Track Details, and Stage Lyrics |
 | Visuals | Liquid Glass cards and controls, Stage Aura cover-adaptive palettes, seamless DWM titlebar sync, and continuous frosted sidebar |
 | Lyrics | Local `.lrc`, embedded tags, built-in HTTPS lookup (NetEase, QQ Music, Kugou, LRCLIB), and `foo_uie_eslyric` |
 | Audio | Waveform scrub dock, 20 Hz to 20 kHz translucent crystal spectrum, and dual RMS VU meters |
@@ -46,7 +47,7 @@ English | [简体中文](README.zh-CN.md)
 
 ### Standalone Component
 
-1. Download [Nora-for-foobar2000-1.1.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component).
+1. Download [Nora-for-foobar2000-1.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component).
 2. Open `Preferences > Components > Install...` in foobar2000, load the package, click `Apply`, and restart.
 3. Open Nora in any supported host
    - **Standalone window** — `View > Nora`

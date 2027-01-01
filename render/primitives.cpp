@@ -952,9 +952,11 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
     float oy = box.y + (box.h - 24.f * s) * 0.5f;
     ctx_->SetTransform(D2D1::Matrix3x2F::Scale(s, s) * D2D1::Matrix3x2F::Translation(ox, oy) * prev);
 
-    auto stroke_geo = [&](ID2D1PathGeometry* g, float w = -1.f) {
+    auto stroke_geo = [&](ID2D1PathGeometry* g, float w = -1.f, Color c = Color{0.f, 0.f, 0.f, -1.f}) {
         if (!g) return;
-        solid_->SetColor(to_d2d(color));
+        const Color col = c.a < 0.f ? color : c;
+        if (col.a <= 0.001f) return;
+        solid_->SetColor(to_d2d(col));
         ctx_->DrawGeometry(g, solid_.Get(), w > 0.f ? w : stroke_w, round_stroke_.Get());
     };
     auto fill_geo = [&](ID2D1PathGeometry* g, Color c) {
@@ -1098,25 +1100,50 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::coverflow: {
-        // Ultra-crisp modern Carousel / CoverFlow icon: generous center album sleeve flanked by twin sleek side sleeve edges
-        const Color hero_fill = fill.a > 0.001f ? fill : Color{color.r, color.g, color.b, color.a * .14f};
-        fill_rect({7.2f, 5.4f, 9.6f, 13.2f}, hero_fill, 2.2f);
-        stroke_rect({7.2f, 5.4f, 9.6f, 13.2f}, color, 2.2f, 1.6f);
-        draw_line(3.8f, 7.6f, 3.8f, 16.4f, Color{color.r, color.g, color.b, color.a * .82f}, 1.6f);
-        draw_line(20.2f, 7.6f, 20.2f, 16.4f, Color{color.r, color.g, color.b, color.a * .82f}, 1.6f);
+        // Refined 3-card stacked CoverFlow carousel: clean center sleeve with tucked-behind left and right cards
+        const bool active = fill.a > 0.001f;
+        const float sw = active ? 1.58f : 1.48f;
+        if (active) {
+            fill_rect({6.667f, 6.0f, 10.666f, 12.0f}, fill, 1.6f);
+        }
+        stroke_rect({6.667f, 6.0f, 10.666f, 12.0f}, color, 1.6f, sw);
+        const Color wing_col{color.r, color.g, color.b, color.a * (active ? .78f : .72f)};
+        auto* left_card = cached_path(0u, [](ID2D1GeometrySink* k) {
+            k->BeginFigure(D2D1::Point2F(6.4f, 8.0f), D2D1_FIGURE_BEGIN_HOLLOW);
+            k->AddLine(D2D1::Point2F(4.3f, 8.0f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.333f, 8.0f), D2D1::Point2F(3.333f, 9.0f)));
+            k->AddLine(D2D1::Point2F(3.333f, 15.0f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.333f, 16.0f), D2D1::Point2F(4.3f, 16.0f)));
+            k->AddLine(D2D1::Point2F(6.4f, 16.0f));
+            k->EndFigure(D2D1_FIGURE_END_OPEN);
+        });
+        auto* right_card = cached_path(1u, [](ID2D1GeometrySink* k) {
+            k->BeginFigure(D2D1::Point2F(17.6f, 8.0f), D2D1_FIGURE_BEGIN_HOLLOW);
+            k->AddLine(D2D1::Point2F(19.7f, 8.0f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.667f, 8.0f), D2D1::Point2F(20.667f, 9.0f)));
+            k->AddLine(D2D1::Point2F(20.667f, 15.0f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.667f, 16.0f), D2D1::Point2F(19.7f, 16.0f)));
+            k->AddLine(D2D1::Point2F(17.6f, 16.0f));
+            k->EndFigure(D2D1_FIGURE_END_OPEN);
+        });
+        stroke_geo(left_card, 1.42f, wing_col);
+        stroke_geo(right_card, 1.42f, wing_col);
         break;
     }
     case Icon::grid: {
-        // Airy precision 2x2 rounded album wall tiles
-        const Color tile_fill = fill.a > 0.001f ? fill : Color{color.r, color.g, color.b, color.a * .12f};
-        fill_rect({4.2f, 4.2f, 6.4f, 6.4f}, tile_fill, 1.85f);
-        fill_rect({13.4f, 4.2f, 6.4f, 6.4f}, tile_fill, 1.85f);
-        fill_rect({4.2f, 13.4f, 6.4f, 6.4f}, tile_fill, 1.85f);
-        fill_rect({13.4f, 13.4f, 6.4f, 6.4f}, tile_fill, 1.85f);
-        stroke_rect({4.2f, 4.2f, 6.4f, 6.4f}, color, 1.85f, 1.55f);
-        stroke_rect({13.4f, 4.2f, 6.4f, 6.4f}, color, 1.85f, 1.55f);
-        stroke_rect({4.2f, 13.4f, 6.4f, 6.4f}, color, 1.85f, 1.55f);
-        stroke_rect({13.4f, 13.4f, 6.4f, 6.4f}, color, 1.85f, 1.55f);
+        // Airy refined 2x2 rounded album wall frames (light architectural stroke + whisper duotone tint when active)
+        const bool active = fill.a > 0.001f;
+        const float sw = active ? 1.56f : 1.46f;
+        if (active) {
+            fill_rect({4.0f, 4.0f, 6.4f, 6.4f}, fill, 1.4f);
+            fill_rect({13.6f, 4.0f, 6.4f, 6.4f}, fill, 1.4f);
+            fill_rect({4.0f, 13.6f, 6.4f, 6.4f}, fill, 1.4f);
+            fill_rect({13.6f, 13.6f, 6.4f, 6.4f}, fill, 1.4f);
+        }
+        stroke_rect({4.0f, 4.0f, 6.4f, 6.4f}, color, 1.4f, sw);
+        stroke_rect({13.6f, 4.0f, 6.4f, 6.4f}, color, 1.4f, sw);
+        stroke_rect({4.0f, 13.6f, 6.4f, 6.4f}, color, 1.4f, sw);
+        stroke_rect({13.6f, 13.6f, 6.4f, 6.4f}, color, 1.4f, sw);
         break;
     }
     case Icon::queue: {
@@ -1462,8 +1489,8 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::plus:
-        draw_line(12.f, 5.4f, 12.f, 18.6f, color, 1.75f);
-        draw_line(5.4f, 12.f, 18.6f, 12.f, color, 1.75f);
+        draw_line(12.f, 5.5f, 12.f, 18.5f, color, 1.55f);
+        draw_line(5.5f, 12.f, 18.5f, 12.f, color, 1.55f);
         break;
     case Icon::check: {
         auto* p = cached_path(0u, [](ID2D1GeometrySink* k) {
@@ -1481,18 +1508,20 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::sort: {
-        // Crisp uniform-weight stepped sort bars + precision descending arrow
-        draw_line(4.2f, 7.0f, 13.4f, 7.0f, color, 1.65f);
-        draw_line(4.2f, 12.0f, 11.0f, 12.0f, color, 1.65f);
-        draw_line(4.2f, 17.0f, 8.6f, 17.0f, color, 1.65f);
-        draw_line(17.2f, 6.2f, 17.2f, 17.4f, color, 1.65f);
-        auto* head = cached_path(0u, [](ID2D1GeometrySink* k) {
-            k->BeginFigure(D2D1::Point2F(14.5f, 14.7f), D2D1_FIGURE_BEGIN_HOLLOW);
-            k->AddLine(D2D1::Point2F(17.2f, 17.6f));
-            k->AddLine(D2D1::Point2F(19.9f, 14.7f));
+        // Refined Swiss opposing sort arrows with light 1.5f stroke aligned to pixel centers at 18px
+        draw_line(7.333f, 5.667f, 7.333f, 16.333f, color, 1.5f);
+        draw_line(16.667f, 7.667f, 16.667f, 18.333f, color, 1.5f);
+        auto* arrows = cached_path(0u, [](ID2D1GeometrySink* k) {
+            k->BeginFigure(D2D1::Point2F(4.667f, 8.333f), D2D1_FIGURE_BEGIN_HOLLOW);
+            k->AddLine(D2D1::Point2F(7.333f, 5.667f));
+            k->AddLine(D2D1::Point2F(10.0f, 8.333f));
+            k->EndFigure(D2D1_FIGURE_END_OPEN);
+            k->BeginFigure(D2D1::Point2F(14.0f, 15.667f), D2D1_FIGURE_BEGIN_HOLLOW);
+            k->AddLine(D2D1::Point2F(16.667f, 18.333f));
+            k->AddLine(D2D1::Point2F(19.333f, 15.667f));
             k->EndFigure(D2D1_FIGURE_END_OPEN);
         });
-        stroke_geo(head, 1.65f);
+        stroke_geo(arrows, 1.5f);
         break;
     }
     case Icon::locate: {
@@ -1558,13 +1587,16 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::list: {
-        // Balanced editorial tracks glyph: sleek musical bar trio with harmonious proportions
-        fill_circle(5.0f, 7.2f, 1.15f, color);
-        fill_circle(5.0f, 12.0f, 1.15f, color);
-        fill_circle(5.0f, 16.8f, 1.15f, color);
-        draw_line(8.8f, 7.2f, 19.2f, 7.2f, color, 1.65f);
-        draw_line(8.8f, 12.0f, 19.2f, 12.0f, color, 1.65f);
-        draw_line(8.8f, 16.8f, 15.8f, 16.8f, color, 1.65f);
+        // Minimalist editorial track-list glyph: delicate round bullets + clean equal-weight horizontal bars
+        const bool active = fill.a > 0.001f;
+        const float lw = active ? 1.62f : 1.48f;
+        const float br = active ? 1.05f : 0.95f;
+        fill_circle(4.667f, 6.667f, br, color);
+        fill_circle(4.667f, 12.0f, br, color);
+        fill_circle(4.667f, 17.333f, br, color);
+        draw_line(8.667f, 6.667f, 20.0f, 6.667f, color, lw);
+        draw_line(8.667f, 12.0f, 20.0f, 12.0f, color, lw);
+        draw_line(8.667f, 17.333f, 20.0f, 17.333f, color, lw);
         break;
     }
     case Icon::folder: {

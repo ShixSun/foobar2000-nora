@@ -35,6 +35,7 @@ AlbumMode g_album_mode = AlbumMode::grid;
 ArtifactMode g_artifact_mode = ArtifactMode::vinyl;
 ThemeId g_theme = ThemeId::graphite_silver;
 LayoutDensity g_density = LayoutDensity::comfortable;
+uint8_t g_list_columns = kListColAll;
 int g_lyric_font_size = 38;
 int g_focus_lyric_font_size = 38;
 std::string g_lyric_font_family;
@@ -465,6 +466,7 @@ struct PreferenceSnapshot {
     ArtifactMode artifact_mode = ArtifactMode::vinyl;
     ThemeId theme = ThemeId::graphite_silver;
     LayoutDensity density = LayoutDensity::comfortable;
+    uint8_t list_columns = kListColAll;
     int lyric_font_size = 38;
     int focus_lyric_font_size = 38;
     std::string lyric_font_family;
@@ -520,6 +522,7 @@ bool write_snapshot(const PreferenceSnapshot& snapshot) {
         out << "  \"artifact_mode\": " << static_cast<int>(snapshot.artifact_mode) << ",\n";
         out << "  \"theme\": " << static_cast<int>(snapshot.theme) << ",\n";
         out << "  \"density\": " << static_cast<int>(snapshot.density) << ",\n";
+        out << "  \"list_columns\": " << static_cast<int>(snapshot.list_columns & kListColAll) << ",\n";
         out << "  \"lyric_font_size\": " << std::clamp(snapshot.lyric_font_size, 22, 52) << ",\n";
         out << "  \"focus_lyric_font_size\": " << std::clamp(snapshot.focus_lyric_font_size, 24, 60) << ",\n";
         out << "  \"lyric_font_family\": \"" << json_escape(snapshot.lyric_font_family) << "\",\n";
@@ -792,7 +795,7 @@ AmberOptions read_amber_options() {
     options.theme = static_cast<AmberTheme>(std::clamp<int>(
         static_cast<int>(store->getConfigInt("nora.appearance", static_cast<int>(AmberTheme::system))), 0, 3));
     options.view = static_cast<AmberStartView>(std::clamp<int>(
-        static_cast<int>(store->getConfigInt("nora.startView", 0)), 0, 4));
+        static_cast<int>(store->getConfigInt("nora.startView", 0)), 0, 5));
     options.language = static_cast<UiLanguage>(std::clamp<int>(
         static_cast<int>(store->getConfigInt("nora.language", 0)), 0, 2));
     options.lyrics = store->getConfigBool("nora.lyrics", true);
@@ -806,7 +809,7 @@ AmberOptions read_amber_options() {
 
 PreferenceSnapshot make_snapshot_locked() {
     return {profile_dir(), g_sidebar_collapsed, g_lyrics_visible, g_show_time_remaining, g_album_mode, g_artifact_mode,
-            g_theme, g_density, g_lyric_font_size, g_focus_lyric_font_size, g_lyric_font_family,
+            g_theme, g_density, g_list_columns, g_lyric_font_size, g_focus_lyric_font_size, g_lyric_font_family,
             g_favorites, g_lyrics, g_offsets, g_browsing, g_last_playlist};
 }
 
@@ -814,6 +817,7 @@ bool parse_snapshot(std::string_view data, PreferenceSnapshot& snapshot) {
     if (data.starts_with("\xEF\xBB\xBF")) data.remove_prefix(3);
     size_t i = 0;
     int album_mode = 1, artifact_mode = 0, theme = static_cast<int>(ThemeId::graphite_silver), density = 0;
+    int list_columns = static_cast<int>(kListColAll);
     const bool valid = read_object(data, i, [&](const std::string& key) {
         if (key == "sidebar_collapsed") return parse_json_bool(data, i, snapshot.sidebar_collapsed);
         if (key == "lyrics_visible") return parse_json_bool(data, i, snapshot.lyrics_visible);
@@ -822,6 +826,7 @@ bool parse_snapshot(std::string_view data, PreferenceSnapshot& snapshot) {
         if (key == "artifact_mode") return parse_json_int(data, i, artifact_mode);
         if (key == "theme") return parse_json_int(data, i, theme);
         if (key == "density") return parse_json_int(data, i, density);
+        if (key == "list_columns") return parse_json_int(data, i, list_columns);
         if (key == "lyric_font_size") return parse_json_int(data, i, snapshot.lyric_font_size);
         if (key == "focus_lyric_font_size") return parse_json_int(data, i, snapshot.focus_lyric_font_size);
         if (key == "lyric_font_family") return parse_json_string(data, i, snapshot.lyric_font_family);
@@ -906,10 +911,12 @@ bool parse_snapshot(std::string_view data, PreferenceSnapshot& snapshot) {
     });
     skip_json_ws(data, i);
     if (!valid || i != data.size()) return false;
-    snapshot.album_mode = album_mode == 1 ? AlbumMode::grid : AlbumMode::coverflow;
+    snapshot.album_mode = album_mode == 1 ? AlbumMode::grid
+        : (album_mode == 2 ? AlbumMode::list : AlbumMode::coverflow);
     snapshot.artifact_mode = artifact_mode == 1 ? ArtifactMode::sleeve : ArtifactMode::vinyl;
     snapshot.theme = normalize_theme_id(theme);
     snapshot.density = density == 1 ? LayoutDensity::compact : LayoutDensity::comfortable;
+    snapshot.list_columns = static_cast<uint8_t>(list_columns & kListColAll);
     snapshot.lyric_font_size = std::clamp(snapshot.lyric_font_size, 22, 52);
     snapshot.focus_lyric_font_size = std::clamp(snapshot.focus_lyric_font_size, 24, 60);
     return true;
@@ -944,6 +951,7 @@ void ensure_loaded_locked() {
         g_artifact_mode = snapshot.artifact_mode;
         g_theme = snapshot.theme;
         g_density = snapshot.density;
+        g_list_columns = snapshot.list_columns;
         g_lyric_font_size = snapshot.lyric_font_size;
         g_focus_lyric_font_size = snapshot.focus_lyric_font_size;
         g_lyric_font_family = std::move(snapshot.lyric_font_family);
@@ -1011,6 +1019,7 @@ void load(State& state, bool apply_layout) {
         state.lyric_font_family = utf8_to_wide_pref(g_lyric_font_family);
     }
     state.density = g_density;
+    state.list_columns = g_list_columns;
     state.favorites = g_favorites;
     const AmberOptions defaults = read_amber_options();
     const uint32_t mask = state.amber_options_mask;
@@ -1123,7 +1132,7 @@ void set_amber_options(const AmberOptions& options) {
     if (store.is_valid()) {
         auto transaction = store->acquireTransactionScope();
         store->setConfigInt("nora.appearance", std::clamp<int>(static_cast<int>(options.theme), 0, 3));
-        store->setConfigInt("nora.startView", std::clamp<int>(static_cast<int>(options.view), 0, 4));
+        store->setConfigInt("nora.startView", std::clamp<int>(static_cast<int>(options.view), 0, 5));
         store->setConfigInt("nora.language", std::clamp<int>(static_cast<int>(options.language), 0, 2));
         store->setConfigBool("nora.lyrics", options.lyrics);
         store->setConfigBool("nora.translatedLyrics", options.translated_lyrics);
@@ -1209,6 +1218,7 @@ void save(const State& state) {
         g_artifact_mode = state.artifact_mode;
         g_theme = state.theme;
         g_density = state.density;
+        g_list_columns = static_cast<uint8_t>(state.list_columns & kListColAll);
         g_lyric_font_size = saved_lyric_sz;
         g_focus_lyric_font_size = saved_focus_sz;
         g_lyric_font_family = saved_family;

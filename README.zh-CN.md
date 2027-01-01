@@ -11,7 +11,7 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#环境要求)
 [![License](https://img.shields.io/github/license/ShixSun/foobar2000-nora?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-[![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component)
+[![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component)
 [![下载整合包](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-foobar2000--Nora%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-nora/releases/latest/download/foobar2000-Nora.zip)
 
 ![Nora for foobar2000 专辑流](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/coverflow-main.jpg)
@@ -20,12 +20,13 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 ## 实机截图
 
-![曲目明细、沉浸歌词与专辑墙](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
+![曲目明细、沉浸歌词、专辑墙与列表模式](https://cdn.jsdelivr.net/gh/ShixSun/foobar2000-nora@main/docs/images/views-showcase.jpg)
 
 <p align="center">
   <a href="docs/images/coverflow-main.jpg">专辑流</a> |
   <a href="docs/images/track-detail-main.jpg">曲目明细</a> |
   <a href="docs/images/album-wall-main.jpg">专辑墙</a> |
+  <a href="docs/images/list-mode-main.jpg">列表模式</a> |
   <a href="docs/images/stage-lyrics-main.jpg">沉浸歌词</a>
 </p>
 
@@ -33,7 +34,7 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 | 模块 | 说明 |
 | --- | --- |
-| 核心视图 | 双侧对称 3D 专辑流与黑胶预览、开放式自然融合专辑墙（支持拖拽重排）、多碟曲目明细与沉浸歌词舞台 |
+| 核心视图 | 双侧对称 3D 专辑流与黑胶预览、开放式自然融合专辑墙（支持拖拽重排）、无框列表模式（支持曲目排序与多选拖拽）、多碟曲目明细与沉浸歌词舞台 |
 | 视觉界面 | 液态磨砂玻璃卡片与分段控件、封面自适应氛围取色、顶栏无痕 DWM 协同变色与连续渐变柔雾侧栏 |
 | 同步歌词 | 本地 `.lrc`、内嵌歌词、内置 HTTPS 检索（网易云、QQ 音乐、酷狗、LRCLIB）与 `foo_uie_eslyric` |
 | 音频仪表 | 底部波形进度控制台、20 Hz 至 20 kHz 透亮对数频谱与双声道 RMS VU 表 |
@@ -46,7 +47,7 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 ### 独立组件包
 
-1. 点击下载 [Nora-for-foobar2000-1.1.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.1.0/Nora-for-foobar2000-1.1.0.fb2k-component)。
+1. 点击下载 [Nora-for-foobar2000-1.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component)。
 2. 在 foobar2000 中打开 `Preferences > Components > Install...`，载入组件包并点击 `Apply` 重启。
 3. 任选以下入口打开 Nora
    - **独立窗口** — `View > Nora`

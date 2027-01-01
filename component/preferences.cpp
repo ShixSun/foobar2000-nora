@@ -258,6 +258,7 @@ private:
             ui_text(en, L"网格", L"Grid"),
             ui_text(en, L"曲目明细", L"Album"),
             ui_text(en, L"专注歌词", L"Stage Lyrics"),
+            ui_text(en, L"列表", L"List"),
         }, view_sel);
         RedrawWindow(hwnd_, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
     }
@@ -309,6 +310,7 @@ private:
             ui_text(en, L"网格", L"Grid"),
             ui_text(en, L"曲目明细", L"Album"),
             ui_text(en, L"专注歌词", L"Stage Lyrics"),
+            ui_text(en, L"列表", L"List"),
         });
         if (auto pm = playlist_manager::tryGet(); pm.is_valid()) {
             const size_t n = pm->playback_order_get_count();
@@ -471,7 +473,7 @@ private:
         amber::AmberOptions options;
         options.theme = static_cast<amber::AmberTheme>(std::clamp<int>(static_cast<int>(SendMessageW(theme_, CB_GETCURSEL, 0, 0)), 0, 3));
         options.language = static_cast<amber::UiLanguage>(std::clamp<int>(static_cast<int>(SendMessageW(lang_, CB_GETCURSEL, 0, 0)), 0, 2));
-        options.view = static_cast<amber::AmberStartView>(std::clamp<int>(static_cast<int>(SendMessageW(view_, CB_GETCURSEL, 0, 0)), 0, 4));
+        options.view = static_cast<amber::AmberStartView>(std::clamp<int>(static_cast<int>(SendMessageW(view_, CB_GETCURSEL, 0, 0)), 0, 5));
         options.lyrics = is_checked(chk_lyrics_);
         options.translated_lyrics = is_checked(chk_trans_);
         options.spectrum = is_checked(chk_spectrum_);

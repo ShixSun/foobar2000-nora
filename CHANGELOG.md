@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Added borderless editorial List Mode for flat playlist browsing with customizable columns (Album, Format, Favorite, Duration, Year via header right-click or sort menu), track-level sorting, multi-select, drag reordering, cross-playlist drag-and-drop, and startup view persistence
+- Redesigned top-right header controls with unified 1.5px Swiss-precision icons, individual frosted utility discs, and a recessed monochrome segmented view switcher (CoverFlow, Album Wall, List)
+- Fixed CoverFlow playback synchronization so track changes reliably follow playback and preserve multi-selection and focus integrity across views
+- Overhauled Light mode (Silver Fog) with a calm alabaster mist backdrop and softened high-legibility typography across lists, album details, favorites, and sidebar
+- Replaced dotted background grids in CoverFlow and Album Wall with graduated acoustic resonance arcs and flowing multi-strand silk contours
+- Simplified the empty playlist / first-run startup page to a minimalist open-air layout with dual frosted glass import controls
+
 ## 1.1.0
 
 - Added OLE external file/folder drag-and-drop hover feedback with direct sidebar playlist targeting across expanded rows and collapsed rail tokens
