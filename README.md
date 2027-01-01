@@ -11,7 +11,7 @@ English | [简体中文](README.zh-CN.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#requirements)
 [![License](https://img.shields.io/github/license/ShixSun/foobar2000-shix?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.0/foobar2000-shix-1.3.0.fb2k-component)
+[![Download Component](https://img.shields.io/badge/Download-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.1/foobar2000-shix-1.3.1.fb2k-component)
 [![Download Bundle ZIP](https://img.shields.io/badge/Download-foobar2000--shix%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-shix/releases/latest/download/foobar2000-shix.zip)
 
 ![foobar2000-shix CoverFlow](docs/images/coverflow-main.jpg)
@@ -51,7 +51,7 @@ Download [foobar2000-shix.zip](https://github.com/ShixSun/foobar2000-shix/releas
 
 ### Standalone Component (Existing foobar2000 x64)
 
-1. Download [foobar2000-shix-1.3.0.fb2k-component](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.0/foobar2000-shix-1.3.0.fb2k-component) (requires 64-bit foobar2000 2.0+).
+1. Download [foobar2000-shix-1.3.1.fb2k-component](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.1/foobar2000-shix-1.3.1.fb2k-component) (requires 64-bit foobar2000 2.0+).
 2. Double-click to install, or drop it into `File > Preferences > Components`, click `Apply`, and restart.
 3. Open Shix in your preferred host
 

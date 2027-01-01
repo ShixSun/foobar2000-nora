@@ -2881,6 +2881,18 @@ int main() {
                       std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::browse_add_files && h.rect.y > 100.f; }) &&
                       std::none_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::album_sort_menu; }),
                       "empty List Mode displays minimalist onboarding and hides Sort button");
+
+                // Hardware media keys arriving via WM_KEYDOWN control playback cleanly when focused
+                const std::string id_before_media = ns.playback.track_id;
+                SendMessageW(nv.window(), WM_KEYDOWN, VK_MEDIA_NEXT_TRACK, 0);
+                const std::string id_after_next = ns.playback.track_id;
+                SendMessageW(nv.window(), WM_KEYDOWN, VK_MEDIA_PREV_TRACK, 0);
+                const bool was_paused = ns.playback.paused;
+                SendMessageW(nv.window(), WM_KEYDOWN, VK_MEDIA_PLAY_PAUSE, 0);
+                check(id_after_next != id_before_media &&
+                      ns.playback.track_id == id_before_media &&
+                      ns.playback.paused != was_paused,
+                      "hardware media keys in WM_KEYDOWN advance, return, and toggle playback cleanly");
             }
             nv.destroy();
         }

@@ -1,10 +1,17 @@
 # Changelog
 
+## 1.3.1
+
+- Added a 128-track playback history back/forward stack so Previous (`|<`) in Random and Shuffle modes returns directly to the exact song previously played instead of stopping playback, and Next (`>|`) steps forward through visited history before picking a new random track
+- Fixed hardware keyboard media keys (`Play/Pause`, `Stop`, `Next`, `Previous`) being swallowed when the panel had keyboard focus, while letting system volume keys pass through cleanly
+- Fixed clicking Play on the dock when stopped with an empty playing playlist so playback starts immediately from the currently viewed playlist
+- Streamlined keyboard handling by removing extra lyric-offset hotkeys (keeping the clean on-screen floating `- / +` offset pill) and updated offset toast feedback to show the cumulative offset
+
 ## 1.3.0
 
 - Renamed the project, component, and packages to `foobar2000-shix` (`foo_uie_shix.dll`, `foobar2000-shix-1.3.0.fb2k-component`, `foobar2000-shix.zip`, panel name `Shix`, state folder `shix-native`)
 - Expanded List Mode to 13 customizable columns (`Cover`, `Artist`, `Album`, `Genre`, `Composer`, `Track`, `Format`, `Spec`, `Bitrate`, `Size`, `Favorite`, `Duration`, `Year`) with balanced defaults (`Artist`, `Album`, `Format`, `Favorite`, `Duration`) and clickable column header ascending/descending sorting
-- Added Romaji lyric support (NetEase `romalrc` parsing, dual-line Kana/Romaji auto-detection, independent toggle in menu and preferences) and a non-intrusive floating lyric timing offset control (`Alt+[`, `Alt+]`, `Alt+\`, or `[`, `]`, `\` in immersive lyrics)
+- Added Romaji lyric support (NetEase `romalrc` parsing, dual-line Kana/Romaji auto-detection, independent toggle in menu and preferences) and a non-intrusive floating lyric timing offset control
 - Completed full English UI localization audit across menus, status notices, preferences, and popovers
 - Enhanced crystal-clear Liquid Glass translucency, redesigned CoverFlow floating circular glass navigation buttons, and redrew the five top-right header icons on half-pixel centers inside the dual-layer glass capsule and circular discs
 - Improved multi-display responsive layout adaptation from 320px narrow windows and 1000x700 / 1280x720 scaled screens up to 2K, 4K, and 3440x1440 ultrawide monitors

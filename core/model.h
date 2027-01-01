@@ -1246,4 +1246,69 @@ inline const wchar_t* ui_text(UiLanguage lang, const wchar_t* zh, const wchar_t*
 std::wstring format_track_count(size_t count, bool en);
 std::wstring format_tracks_short(size_t count, bool en);
 
+struct PlayHistoryItem {
+    std::string playlist_id;
+    size_t item_index = SIZE_MAX;
+    std::string track_id;
+    bool empty() const { return track_id.empty(); }
+    bool same_track(const PlayHistoryItem& other) const {
+        if (track_id != other.track_id) return false;
+        if (playlist_id.empty() || other.playlist_id.empty()) return true;
+        return playlist_id == other.playlist_id &&
+               (item_index == SIZE_MAX || other.item_index == SIZE_MAX || item_index == other.item_index);
+    }
+};
+
+struct PlaybackHistory {
+    static constexpr size_t kMaxEntries = 128;
+    enum class PendingNav : uint8_t { none = 0, back = 1, forward = 2 };
+
+    PlayHistoryItem current;
+    std::vector<PlayHistoryItem> back;
+    std::vector<PlayHistoryItem> forward;
+    PendingNav pending_nav = PendingNav::none;
+    std::string pending_target_id;
+
+    void on_track_started(const PlayHistoryItem& item);
+    void clear_forward() { forward.clear(); }
+
+    template <typename Pred>
+    bool step_back_if(PlayHistoryItem& out, Pred&& accept) {
+        while (!back.empty()) {
+            PlayHistoryItem cand = std::move(back.back());
+            back.pop_back();
+            if (cand.empty() || (!current.empty() && cand.same_track(current))) continue;
+            if (!accept(cand)) continue;
+            if (!current.empty() && (forward.empty() || !forward.back().same_track(current))) {
+                forward.push_back(current);
+                if (forward.size() > kMaxEntries) forward.erase(forward.begin());
+            }
+            pending_nav = PendingNav::back;
+            pending_target_id = cand.track_id;
+            out = std::move(cand);
+            return true;
+        }
+        return false;
+    }
+
+    template <typename Pred>
+    bool step_forward_if(PlayHistoryItem& out, Pred&& accept) {
+        while (!forward.empty()) {
+            PlayHistoryItem cand = std::move(forward.back());
+            forward.pop_back();
+            if (cand.empty() || (!current.empty() && cand.same_track(current))) continue;
+            if (!accept(cand)) continue;
+            if (!current.empty() && (back.empty() || !back.back().same_track(current))) {
+                back.push_back(current);
+                if (back.size() > kMaxEntries) back.erase(back.begin());
+            }
+            pending_nav = PendingNav::forward;
+            pending_target_id = cand.track_id;
+            out = std::move(cand);
+            return true;
+        }
+        return false;
+    }
+};
+
 } // namespace amber

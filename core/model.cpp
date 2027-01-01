@@ -5139,4 +5139,25 @@ Rect compute_scrollbar_thumb(Rect track, float scroll, float max_scroll, float v
     return {track.x, ty, track.w, thumb_h};
 }
 
+void PlaybackHistory::on_track_started(const PlayHistoryItem& item) {
+    if (item.empty()) return;
+    if (pending_nav != PendingNav::none) {
+        const bool matched = (item.track_id == pending_target_id);
+        pending_nav = PendingNav::none;
+        pending_target_id.clear();
+        if (matched) {
+            current = item;
+            return;
+        }
+    }
+    if (!current.empty() && !current.same_track(item)) {
+        if (back.empty() || !back.back().same_track(current)) {
+            back.push_back(current);
+            if (back.size() > kMaxEntries) back.erase(back.begin());
+        }
+        forward.clear();
+    }
+    current = item;
+}
+
 } // namespace amber

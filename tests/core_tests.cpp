@@ -2583,6 +2583,42 @@ int main() {
                   foc_3440.lyrics_stage.w <= 1020.f,
                   "ultrawide immersive lyrics centers artwork and lyrics without excessive middle gap");
         }
+
+        // Random / Shuffle playback history back & forward navigation checks
+        {
+            PlaybackHistory hist{};
+            const auto always_ok = [](const PlayHistoryItem&) { return true; };
+            hist.on_track_started({"pl-1", 0, "song-tigers"});
+            hist.on_track_started({"pl-1", 7, "song-ducks"});
+            hist.on_track_started({"pl-1", 3, "song-stars"});
+
+            PlayHistoryItem target{};
+            check(hist.step_back_if(target, always_ok) && target.track_id == "song-ducks",
+                  "random history steps back to the immediately preceding track");
+            hist.on_track_started(target);
+            check(hist.step_back_if(target, always_ok) && target.track_id == "song-tigers",
+                  "random history steps back across multiple previous tracks");
+            hist.on_track_started(target);
+            check(!hist.step_back_if(target, always_ok),
+                  "random history reports empty cleanly once back stack is exhausted");
+
+            check(hist.step_forward_if(target, always_ok) && target.track_id == "song-ducks",
+                  "random history steps forward through previously visited tracks");
+            hist.on_track_started(target);
+            // Branching to a new random song clears forward history while preserving back stack
+            hist.on_track_started({"pl-1", 9, "song-new"});
+            check(!hist.step_forward_if(target, always_ok) &&
+                  hist.step_back_if(target, always_ok) && target.track_id == "song-ducks",
+                  "new track clears stale forward history and pushes previous track onto back stack");
+
+            // Deleted/missing track entries are skipped cleanly during back navigation
+            hist.on_track_started(target);
+            hist.on_track_started({"pl-1", 2, "song-deleted"});
+            hist.on_track_started({"pl-1", 4, "song-live"});
+            check(hist.step_back_if(target, [](const PlayHistoryItem& it) { return it.track_id != "song-deleted"; }) &&
+                  target.track_id == "song-ducks",
+                  "random history skips deleted tracks and resolves the next valid prior track");
+        }
     }
 
     std::cout << passed << " native core checks passed\n";

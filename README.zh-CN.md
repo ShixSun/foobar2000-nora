@@ -11,7 +11,7 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-27272a?style=flat-square&labelColor=18181b)](#环境要求)
 [![License](https://img.shields.io/github/license/ShixSun/foobar2000-shix?style=flat-square&color=27272a&labelColor=18181b)](LICENSE)
 
-[![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.0/foobar2000-shix-1.3.0.fb2k-component)
+[![下载独立组件](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-.fb2k--component-fafafa?style=for-the-badge&labelColor=18181b)](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.1/foobar2000-shix-1.3.1.fb2k-component)
 [![下载整合包](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-foobar2000--shix%20ZIP-d4d4d8?style=for-the-badge&labelColor=27272a)](https://github.com/ShixSun/foobar2000-shix/releases/latest/download/foobar2000-shix.zip)
 
 ![foobar2000-shix 专辑流](docs/images/coverflow-main.jpg)
@@ -51,7 +51,7 @@
 
 ### 独立组件包（已有 foobar2000 x64）
 
-1. 下载 [foobar2000-shix-1.3.0.fb2k-component](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.0/foobar2000-shix-1.3.0.fb2k-component)（需 64 位 foobar2000 2.0+）。
+1. 下载 [foobar2000-shix-1.3.1.fb2k-component](https://github.com/ShixSun/foobar2000-shix/releases/download/v1.3.1/foobar2000-shix-1.3.1.fb2k-component)（需 64 位 foobar2000 2.0+）。
 2. 双击安装，或拖入 `File > Preferences > Components` 后点 `Apply` 重启。
 3. 按你使用的界面选择以下任意入口打开
 

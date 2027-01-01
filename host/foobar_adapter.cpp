@@ -1717,6 +1717,9 @@ public:
         }
         metadb_handle_ptr now;
         if (pc->get_now_playing(now)) {
+            if (play_history_.current.empty()) {
+                play_history_.on_track_started(current_playing_history_item(now));
+            }
             const bool same_handle = now == now_handle_ && !last_now_id_.empty();
             const bool occurrence_changed =
                 state.playback.playing_item_index != last_now_item_index_ ||
@@ -2465,18 +2468,73 @@ public:
             }
             break;
         }
-        case Command::play_pause:
+        case Command::play_pause: {
+            if (!pc->is_playing()) {
+                const size_t pl_count = pm->get_playlist_count();
+                const size_t playing_pl = pm->get_playing_playlist();
+                const bool playing_pl_empty = playing_pl >= pl_count || pm->playlist_get_item_count(playing_pl) == 0;
+                if (playing_pl_empty && active_pl_index_ < pl_count && pm->playlist_get_item_count(active_pl_index_) > 0) {
+                    pm->set_playing_playlist(active_pl_index_);
+                }
+            }
             pc->play_or_pause();
             break;
+        }
         case Command::stop_playback:
             pc->stop();
             break;
-        case Command::prev_track:
-            pc->previous();
+        case Command::prev_track: {
+            const size_t order = pm->playback_order_get_active();
+            if (is_random_playback_order(order)) {
+                metadb_handle_ptr now;
+                if (play_history_.current.empty() && pc->get_now_playing(now)) {
+                    play_history_.on_track_started(current_playing_history_item(now));
+                }
+                PlayHistoryItem target{};
+                size_t target_pl = SIZE_MAX, target_idx = SIZE_MAX;
+                if (play_history_.step_back_if(target, [&](const PlayHistoryItem& cand) {
+                        return resolve_history_location(cand, target_pl, target_idx);
+                    })) {
+                    pm->set_playing_playlist(target_pl);
+                    pm->playlist_execute_default_action(target_pl, target_idx);
+                } else if (pc->is_playing()) {
+                    if (pc->playback_can_seek()) {
+                        pc->playback_seek(0.0);
+                        state.playback.elapsed = 0.0;
+                        if (state.playback.paused) paused_pos_ = 0.0;
+                    }
+                } else {
+                    pc->previous();
+                }
+            } else {
+                play_history_.clear_forward();
+                pc->previous();
+            }
             break;
-        case Command::next_track:
-            pc->next();
+        }
+        case Command::next_track: {
+            const size_t order = pm->playback_order_get_active();
+            if (is_random_playback_order(order)) {
+                metadb_handle_ptr now;
+                if (play_history_.current.empty() && pc->get_now_playing(now)) {
+                    play_history_.on_track_started(current_playing_history_item(now));
+                }
+                PlayHistoryItem target{};
+                size_t target_pl = SIZE_MAX, target_idx = SIZE_MAX;
+                if (play_history_.step_forward_if(target, [&](const PlayHistoryItem& cand) {
+                        return resolve_history_location(cand, target_pl, target_idx);
+                    })) {
+                    pm->set_playing_playlist(target_pl);
+                    pm->playlist_execute_default_action(target_pl, target_idx);
+                } else {
+                    pc->next();
+                }
+            } else {
+                play_history_.clear_forward();
+                pc->next();
+            }
             break;
+        }
         case Command::random_track:
             pc->start(playback_control::track_command_rand);
             break;
@@ -2511,9 +2569,18 @@ public:
             if (!state.playback.muted) state.playback.volume = db_to_volume(state.playback.volume_db);
             break;
         case Command::toggle_shuffle: {
-            auto ord = pm->playback_order_get_active();
-            if (ord >= 3 && ord <= 6) pm->playback_order_set_active(0);
-            else if (pm->playback_order_get_count() > 4) pm->playback_order_set_active(4);
+            const size_t count = pm->playback_order_get_count();
+            if (count == 0) break;
+            const auto ord = pm->playback_order_get_active();
+            size_t next = 0;
+            if (ord >= 3 && ord <= 6) next = 0;
+            else if (count > 4) next = 4;
+            else if (count > 3) next = 3;
+            pm->playback_order_set_active(next);
+            state.playback.order_index = static_cast<unsigned>(next);
+            state.playback.order_name = next < count ? wide_from_utf8(pm->playback_order_get_name(next)) : L"Default";
+            state.playback.repeat = next == 1 ? RepeatMode::all : (next == 2 ? RepeatMode::one : RepeatMode::off);
+            state.playback.shuffle = (next >= 3 && next <= 6);
             break;
         }
         case Command::cycle_repeat: {
@@ -2843,18 +2910,30 @@ public:
             const double step = (value > 0.01f && value < 10.f) ? static_cast<double>(value) : 0.5;
             state.user_lyric_offset = std::max(-600.0, state.user_lyric_offset - step);
             preferences::set_lyric_offset(state.playback.track_id, state.user_lyric_offset);
-            wchar_t msg[40]{};
-            swprintf(msg, 40, is_english_ui(state) ? L"Lyrics -%.1fs" : L"歌词提前 %.1fs", step);
-            state.show_notice(msg, 2.0);
+            wchar_t msg[48]{};
+            if (std::abs(state.user_lyric_offset) < 0.05) {
+                state.user_lyric_offset = 0.0;
+                preferences::set_lyric_offset(state.playback.track_id, 0.0);
+                state.show_notice(ui_text(state, L"歌词时序已恢复", L"Lyrics offset reset"), 2.0);
+            } else {
+                swprintf(msg, 48, is_english_ui(state) ? L"Lyrics offset %+.1fs" : L"歌词偏移 %+.1fs", state.user_lyric_offset);
+                state.show_notice(msg, 2.0);
+            }
             break;
         }
         case Command::lyric_offset_later: {
             const double step = (value > 0.01f && value < 10.f) ? static_cast<double>(value) : 0.5;
             state.user_lyric_offset = std::min(600.0, state.user_lyric_offset + step);
             preferences::set_lyric_offset(state.playback.track_id, state.user_lyric_offset);
-            wchar_t msg[40]{};
-            swprintf(msg, 40, is_english_ui(state) ? L"Lyrics +%.1fs" : L"歌词延后 %.1fs", step);
-            state.show_notice(msg, 2.0);
+            wchar_t msg[48]{};
+            if (std::abs(state.user_lyric_offset) < 0.05) {
+                state.user_lyric_offset = 0.0;
+                preferences::set_lyric_offset(state.playback.track_id, 0.0);
+                state.show_notice(ui_text(state, L"歌词时序已恢复", L"Lyrics offset reset"), 2.0);
+            } else {
+                swprintf(msg, 48, is_english_ui(state) ? L"Lyrics offset %+.1fs" : L"歌词偏移 %+.1fs", state.user_lyric_offset);
+                state.show_notice(msg, 2.0);
+            }
             break;
         }
         case Command::lyric_offset_reset:
@@ -5489,8 +5568,72 @@ private:
         post_notify();
     }
 
+    bool is_random_playback_order(size_t order) const {
+        if (order >= 3 && order <= 6) return true;
+        if (!pm_.is_valid() || order >= pm_->playback_order_get_count()) return false;
+        const char* raw = pm_->playback_order_get_name(order);
+        if (!raw) return false;
+        std::string lower(raw);
+        for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return lower.find("random") != std::string::npos || lower.find("shuffle") != std::string::npos;
+    }
+
+    PlayHistoryItem current_playing_history_item(metadb_handle_ptr handle) {
+        PlayHistoryItem item{};
+        if (!handle.is_valid()) return item;
+        item.track_id = media_id(handle->get_path(), handle->get_subsong_index());
+        if (pm_.is_valid() && pm5_.is_valid()) {
+            size_t pl = 0, idx = 0;
+            if (pm_->get_playing_item_location(&pl, &idx) && pl < pm_->get_playlist_count()) {
+                item.playlist_id = guid_to_string(pm5_->playlist_get_guid(pl));
+                item.item_index = idx;
+            }
+        }
+        return item;
+    }
+
+    bool resolve_history_location(const PlayHistoryItem& target, size_t& out_pl, size_t& out_idx) {
+        if (target.empty() || !pm_.is_valid() || !pm5_.is_valid()) return false;
+        const size_t pl_count = pm_->get_playlist_count();
+        auto match_in_playlist = [&](size_t pl, size_t hint_idx) -> bool {
+            const size_t count = pm_->playlist_get_item_count(pl);
+            if (hint_idx < count) {
+                metadb_handle_ptr h = pm_->playlist_get_item_handle(pl, hint_idx);
+                if (h.is_valid() && media_id(h->get_path(), h->get_subsong_index()) == target.track_id) {
+                    out_pl = pl;
+                    out_idx = hint_idx;
+                    return true;
+                }
+            }
+            for (size_t i = 0; i < count; ++i) {
+                metadb_handle_ptr h = pm_->playlist_get_item_handle(pl, i);
+                if (h.is_valid() && media_id(h->get_path(), h->get_subsong_index()) == target.track_id) {
+                    out_pl = pl;
+                    out_idx = i;
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (!target.playlist_id.empty()) {
+            for (size_t pl = 0; pl < pl_count; ++pl) {
+                if (guid_to_string(pm5_->playlist_get_guid(pl)) == target.playlist_id) {
+                    if (match_in_playlist(pl, target.item_index)) return true;
+                    break;
+                }
+            }
+        }
+        for (size_t pl = 0; pl < pl_count; ++pl) {
+            if (match_in_playlist(pl, SIZE_MAX)) return true;
+        }
+        return false;
+    }
+
     // play_callback_impl_base overrides
-    void on_playback_new_track(metadb_handle_ptr) override {
+    void on_playback_new_track(metadb_handle_ptr handle) override {
+        if (handle.is_valid() && ensure_core_services()) {
+            play_history_.on_track_started(current_playing_history_item(handle));
+        }
         playback_dirty_ = true;
         new_track_event_ = true;
         paused_pos_ = -1.0;
@@ -5513,6 +5656,8 @@ private:
         post_notify();
     }
     void on_playback_stop(play_control::t_stop_reason) override {
+        play_history_.pending_nav = PlaybackHistory::PendingNav::none;
+        play_history_.pending_target_id.clear();
         playback_dirty_ = true;
         new_track_event_ = false;
         paused_pos_ = -1.0;
@@ -5734,6 +5879,7 @@ private:
     std::string last_now_id_;
     size_t last_now_item_index_ = SIZE_MAX;
     std::string last_now_playlist_id_;
+    PlaybackHistory play_history_;
     bool new_track_event_ = false;
     bool pending_cf_playback_sync_ = false;
     uint64_t pending_cf_sync_browse_rev_ = 0;

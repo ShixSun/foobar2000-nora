@@ -4634,13 +4634,6 @@ void NativeView::on_keydown(WPARAM vk, bool is_repeat) {
         invoke(Command::amber_fullscreen);
         return;
     }
-    if (state_.amber_dashboard && !ctrl && !win_key && state_.lyrics_synced && !state_.lyrics.empty() &&
-        (alt || state_.amber_focus_lyrics) && (vk == VK_OEM_4 || vk == VK_OEM_6 || vk == VK_OEM_5)) {
-        if (vk == VK_OEM_4) invoke(Command::lyric_offset_earlier, 0, 0.5f);
-        else if (vk == VK_OEM_6) invoke(Command::lyric_offset_later, 0, 0.5f);
-        else if (!is_repeat) invoke(Command::lyric_offset_reset);
-        return;
-    }
     if (state_.amber_dashboard && state_.vol_open && !ctrl && !alt && !win_key) {
         if (vk == VK_LEFT || vk == VK_RIGHT || vk == VK_UP || vk == VK_DOWN || vk == VK_HOME || vk == VK_END) {
             const float next = vk == VK_HOME ? 0.f : vk == VK_END ? 1.f :
@@ -5486,6 +5479,24 @@ LRESULT NativeView::handle_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         [[fallthrough]];
     }
     case WM_KEYDOWN: {
+        // Let system hardware volume keys pass through to DefWindowProc -> WM_APPCOMMAND / OS mixer
+        if (wp == VK_VOLUME_MUTE || wp == VK_VOLUME_DOWN || wp == VK_VOLUME_UP) break;
+        if (wp == VK_MEDIA_PLAY_PAUSE) {
+            if (!(lp & (1LL << 30))) invoke(Command::play_pause);
+            return 0;
+        }
+        if (wp == VK_MEDIA_STOP) {
+            if (!(lp & (1LL << 30))) invoke(Command::stop_playback);
+            return 0;
+        }
+        if (wp == VK_MEDIA_NEXT_TRACK) {
+            if (!(lp & (1LL << 30))) invoke(Command::next_track);
+            return 0;
+        }
+        if (wp == VK_MEDIA_PREV_TRACK) {
+            if (!(lp & (1LL << 30))) invoke(Command::prev_track);
+            return 0;
+        }
         WPARAM vk = wp;
         if (vk == VK_PROCESSKEY && !state_.search_open && !state_.creating_playlist && !state_.renaming_playlist) {
             const UINT sc = static_cast<UINT>((lp >> 16) & 0xFFu);
