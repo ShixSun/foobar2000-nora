@@ -1,5 +1,5 @@
 name: Feature Request
-description: Suggest an enhancement or new capability for Nora for foobar2000
+description: Suggest an enhancement or new capability for foobar2000-shix
 labels: ["enhancement"]
 body:
   - type: textarea

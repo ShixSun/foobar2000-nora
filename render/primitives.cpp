@@ -765,13 +765,13 @@ void Renderer::draw_liquid_glass(Rect r, const GlassStyle& style, const State& s
         const Color base = style.tint.a > 0.01f ? style.tint : pal_.pop_tint;
         const bool blurred = style.heavy_pop && draw_frosted_backdrop(
             r, rad, std::max(22.f, style.blur), pal_.light ? 1.34f : 1.50f, pal_.light ? 0.032f : 0.044f);
-        const Color pop_bg{base.r, base.g, base.b, blurred ? (pal_.light ? .74f : .62f) : (pal_.light ? .92f : .86f)};
+        const Color pop_bg{base.r, base.g, base.b, blurred ? (pal_.light ? .58f : .46f) : (pal_.light ? .86f : .78f)};
         const auto rr = D2D1::RoundedRect(D2D1::RectF(r.x, r.y, r.right(), r.bottom()), rad, rad);
         fill_rect(r, pop_bg, rad);
         if (dashboard_surface_.dock_gloss) {
             dashboard_surface_.dock_gloss->SetStartPoint({0.f, r.y});
             dashboard_surface_.dock_gloss->SetEndPoint({0.f, r.bottom()});
-            dashboard_surface_.dock_gloss->SetOpacity(pal_.light ? .72f : .80f);
+            dashboard_surface_.dock_gloss->SetOpacity(pal_.light ? .86f : .92f);
             ctx_->FillRoundedRectangle(rr, dashboard_surface_.dock_gloss.Get());
             dashboard_surface_.dock_gloss->SetOpacity(1.f);
         }
@@ -779,8 +779,8 @@ void Renderer::draw_liquid_glass(Rect r, const GlassStyle& style, const State& s
             const Rect inner = r.inset(1.3f, 1.3f);
             const float inner_r = std::max(0.f, rad - 1.3f);
             stroke_rect(inner,
-                pal_.light ? rgba(0xff, 0xff, 0xff, .38f) : rgba(0xff, 0xff, 0xff, .055f),
-                inner_r, .85f);
+                pal_.light ? rgba(0xff, 0xff, 0xff, .66f) : rgba(0xff, 0xff, 0xff, .12f),
+                inner_r, .9f);
         }
         if (dashboard_surface_.dock_rim) {
             dashboard_surface_.dock_rim->SetStartPoint({r.x, r.y});
@@ -1100,50 +1100,52 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::coverflow: {
-        // Refined 3-card stacked CoverFlow carousel: clean center sleeve with tucked-behind left and right cards
+        // Pixel-aligned square album-sleeve CoverFlow glyph at 18px (all edges on .5px centers: 5.5..12.5 & 2.5/15.5)
         const bool active = fill.a > 0.001f;
-        const float sw = active ? 1.58f : 1.48f;
+        const float sw = active ? 1.52f : 1.40f;
+        const Rect center{7.333f, 7.333f, 9.334f, 9.334f};
         if (active) {
-            fill_rect({6.667f, 6.0f, 10.666f, 12.0f}, fill, 1.6f);
+            fill_rect(center, Color{color.r, color.g, color.b, color.a * .18f}, 1.6f);
         }
-        stroke_rect({6.667f, 6.0f, 10.666f, 12.0f}, color, 1.6f, sw);
-        const Color wing_col{color.r, color.g, color.b, color.a * (active ? .78f : .72f)};
-        auto* left_card = cached_path(0u, [](ID2D1GeometrySink* k) {
-            k->BeginFigure(D2D1::Point2F(6.4f, 8.0f), D2D1_FIGURE_BEGIN_HOLLOW);
-            k->AddLine(D2D1::Point2F(4.3f, 8.0f));
-            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.333f, 8.0f), D2D1::Point2F(3.333f, 9.0f)));
-            k->AddLine(D2D1::Point2F(3.333f, 15.0f));
-            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.333f, 16.0f), D2D1::Point2F(4.3f, 16.0f)));
-            k->AddLine(D2D1::Point2F(6.4f, 16.0f));
+        stroke_rect(center, color, 1.6f, sw);
+        const Color wing_col{color.r, color.g, color.b, color.a * (active ? .72f : .54f)};
+        auto* left_wing = cached_path(0u, [](ID2D1GeometrySink* k) {
+            k->BeginFigure(D2D1::Point2F(5.0f, 8.667f), D2D1_FIGURE_BEGIN_HOLLOW);
+            k->AddLine(D2D1::Point2F(4.2f, 8.667f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.333f, 8.667f), D2D1::Point2F(3.333f, 9.6f)));
+            k->AddLine(D2D1::Point2F(3.333f, 14.4f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(3.333f, 15.333f), D2D1::Point2F(4.2f, 15.333f)));
+            k->AddLine(D2D1::Point2F(5.0f, 15.333f));
             k->EndFigure(D2D1_FIGURE_END_OPEN);
         });
-        auto* right_card = cached_path(1u, [](ID2D1GeometrySink* k) {
-            k->BeginFigure(D2D1::Point2F(17.6f, 8.0f), D2D1_FIGURE_BEGIN_HOLLOW);
-            k->AddLine(D2D1::Point2F(19.7f, 8.0f));
-            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.667f, 8.0f), D2D1::Point2F(20.667f, 9.0f)));
-            k->AddLine(D2D1::Point2F(20.667f, 15.0f));
-            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.667f, 16.0f), D2D1::Point2F(19.7f, 16.0f)));
-            k->AddLine(D2D1::Point2F(17.6f, 16.0f));
+        auto* right_wing = cached_path(1u, [](ID2D1GeometrySink* k) {
+            k->BeginFigure(D2D1::Point2F(19.0f, 8.667f), D2D1_FIGURE_BEGIN_HOLLOW);
+            k->AddLine(D2D1::Point2F(19.8f, 8.667f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.667f, 8.667f), D2D1::Point2F(20.667f, 9.6f)));
+            k->AddLine(D2D1::Point2F(20.667f, 14.4f));
+            k->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(20.667f, 15.333f), D2D1::Point2F(19.8f, 15.333f)));
+            k->AddLine(D2D1::Point2F(19.0f, 15.333f));
             k->EndFigure(D2D1_FIGURE_END_OPEN);
         });
-        stroke_geo(left_card, 1.42f, wing_col);
-        stroke_geo(right_card, 1.42f, wing_col);
+        stroke_geo(left_wing, 1.38f, wing_col);
+        stroke_geo(right_wing, 1.38f, wing_col);
         break;
     }
     case Icon::grid: {
-        // Airy refined 2x2 rounded album wall frames (light architectural stroke + whisper duotone tint when active)
+        // Crisp 2x2 architectural album-sleeve squares on exact .5px centers at 18px (3.5..7.5 & 10.5..14.5)
         const bool active = fill.a > 0.001f;
-        const float sw = active ? 1.56f : 1.46f;
-        if (active) {
-            fill_rect({4.0f, 4.0f, 6.4f, 6.4f}, fill, 1.4f);
-            fill_rect({13.6f, 4.0f, 6.4f, 6.4f}, fill, 1.4f);
-            fill_rect({4.0f, 13.6f, 6.4f, 6.4f}, fill, 1.4f);
-            fill_rect({13.6f, 13.6f, 6.4f, 6.4f}, fill, 1.4f);
+        const float sw = active ? 1.52f : 1.40f;
+        constexpr Rect tiles[4] = {
+            {4.667f, 4.667f, 5.333f, 5.333f},
+            {14.000f, 4.667f, 5.333f, 5.333f},
+            {4.667f, 14.000f, 5.333f, 5.333f},
+            {14.000f, 14.000f, 5.333f, 5.333f},
+        };
+        const Color tint{color.r, color.g, color.b, color.a * .18f};
+        for (const Rect& t : tiles) {
+            if (active) fill_rect(t, tint, 1.25f);
+            stroke_rect(t, color, 1.25f, sw);
         }
-        stroke_rect({4.0f, 4.0f, 6.4f, 6.4f}, color, 1.4f, sw);
-        stroke_rect({13.6f, 4.0f, 6.4f, 6.4f}, color, 1.4f, sw);
-        stroke_rect({4.0f, 13.6f, 6.4f, 6.4f}, color, 1.4f, sw);
-        stroke_rect({13.6f, 13.6f, 6.4f, 6.4f}, color, 1.4f, sw);
         break;
     }
     case Icon::queue: {
@@ -1489,8 +1491,8 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::plus:
-        draw_line(12.f, 5.5f, 12.f, 18.5f, color, 1.55f);
-        draw_line(5.5f, 12.f, 18.5f, 12.f, color, 1.55f);
+        draw_line(12.f, 5.647f, 12.f, 18.353f, color, 1.52f);
+        draw_line(5.647f, 12.f, 18.353f, 12.f, color, 1.52f);
         break;
     case Icon::check: {
         auto* p = cached_path(0u, [](ID2D1GeometrySink* k) {
@@ -1508,20 +1510,10 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::sort: {
-        // Refined Swiss opposing sort arrows with light 1.5f stroke aligned to pixel centers at 18px
-        draw_line(7.333f, 5.667f, 7.333f, 16.333f, color, 1.5f);
-        draw_line(16.667f, 7.667f, 16.667f, 18.333f, color, 1.5f);
-        auto* arrows = cached_path(0u, [](ID2D1GeometrySink* k) {
-            k->BeginFigure(D2D1::Point2F(4.667f, 8.333f), D2D1_FIGURE_BEGIN_HOLLOW);
-            k->AddLine(D2D1::Point2F(7.333f, 5.667f));
-            k->AddLine(D2D1::Point2F(10.0f, 8.333f));
-            k->EndFigure(D2D1_FIGURE_END_OPEN);
-            k->BeginFigure(D2D1::Point2F(14.0f, 15.667f), D2D1_FIGURE_BEGIN_HOLLOW);
-            k->AddLine(D2D1::Point2F(16.667f, 18.333f));
-            k->AddLine(D2D1::Point2F(19.333f, 15.667f));
-            k->EndFigure(D2D1_FIGURE_END_OPEN);
-        });
-        stroke_geo(arrows, 1.5f);
+        // Left-aligned 3-step descending sort bars aligned to exact .5px scanlines at 17px (4.5, 8.5, 12.5px)
+        draw_line(4.5f, 6.353f, 19.5f, 6.353f, color, 1.56f);
+        draw_line(4.5f, 12.000f, 15.2f, 12.000f, Color{color.r, color.g, color.b, color.a * .86f}, 1.56f);
+        draw_line(4.5f, 17.647f, 10.8f, 17.647f, Color{color.r, color.g, color.b, color.a * .72f}, 1.56f);
         break;
     }
     case Icon::locate: {
@@ -1587,16 +1579,15 @@ void Renderer::draw_icon(Icon icon, Rect box, Color color, float stroke_w, Color
         break;
     }
     case Icon::list: {
-        // Minimalist editorial track-list glyph: delicate round bullets + clean equal-weight horizontal bars
+        // Crisp editorial track list on exact .5px scanlines at 17px (4.5, 8.5, 12.5px)
         const bool active = fill.a > 0.001f;
-        const float lw = active ? 1.62f : 1.48f;
-        const float br = active ? 1.05f : 0.95f;
-        fill_circle(4.667f, 6.667f, br, color);
-        fill_circle(4.667f, 12.0f, br, color);
-        fill_circle(4.667f, 17.333f, br, color);
-        draw_line(8.667f, 6.667f, 20.0f, 6.667f, color, lw);
-        draw_line(8.667f, 12.0f, 20.0f, 12.0f, color, lw);
-        draw_line(8.667f, 17.333f, 20.0f, 17.333f, color, lw);
+        const float lw = active ? 1.58f : 1.46f;
+        const Color lead_col{color.r, color.g, color.b, color.a * (active ? .76f : .56f)};
+        constexpr float rows[3] = {6.353f, 12.000f, 17.647f};
+        for (float ry : rows) {
+            draw_line(4.0f, ry, 5.8f, ry, lead_col, lw);
+            draw_line(8.8f, ry, 20.0f, ry, color, lw);
+        }
         break;
     }
     case Icon::folder: {

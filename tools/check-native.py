@@ -1,4 +1,4 @@
-"""Verify Nora for foobar2000 build artifacts, static rules, preview renders, and isolated portable foobar2000 x64 host."""
+"""Verify foobar2000-shix build artifacts, static rules, preview renders, and isolated portable foobar2000 x64 host."""
 
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ class PrivateDesktop:
         self.api.IsWindowVisible.argtypes = [wintypes.HWND]
         self.api.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
         self.api.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
-        self.name = "NoraNativeCheck" + str(time.time_ns())
+        self.name = "ShixNativeCheck" + str(time.time_ns())
         self.handle = self.api.CreateDesktopW(self.name, None, None, 0, 0x10000000, None)
         if not self.handle:
             raise ctypes.WinError(ctypes.get_last_error())
@@ -205,7 +205,7 @@ def run_host_session(runtime: Path, arguments: list[str], report: dict, keep_fra
     profile = runtime / "profile"
     desktop = PrivateDesktop()
     process: DesktopProcess | None = None
-    receipt = profile / "nora-native/component-status.json"
+    receipt = profile / "shix-native/component-status.json"
     eslyric_dialog_closed = False
     try:
         process = DesktopProcess([str(runtime / "foobar2000.exe"), *arguments], runtime, desktop.name)
@@ -220,20 +220,20 @@ def run_host_session(runtime: Path, arguments: list[str], report: dict, keep_fra
         if report["receipt"].get("version") != VERSION:
             raise RuntimeError("Isolated player loaded a different component version")
         print("Isolated foobar component load passed", flush=True)
-        if (profile / "nora-native/check-eslyric").exists():
+        if (profile / "shix-native/check-eslyric").exists():
             # ESLyric creates its bundled scripts on startup. Replace only the
             # disposable player's sources so search/selection needs no network.
             for script in (profile / "eslyric-data/scripts/searcher").glob("*.js"):
                 shutil.copy2(ROOT / "tests/eslyric_source.js", script)
 
-        result_path = profile / "nora-native/host-check-results.json"
+        result_path = profile / "shix-native/host-check-results.json"
         deadline = time.monotonic() + 90
         progress = -1
         completed = False
         while time.monotonic() < deadline:
             desktop.complete_first_run(process.pid)
-            marker = profile / "nora-native/eslyric-search-opening"
-            verified = profile / "nora-native/eslyric-search-verified"
+            marker = profile / "shix-native/eslyric-search-opening"
+            verified = profile / "shix-native/eslyric-search-verified"
             if marker.exists() and not verified.exists():
                 for window in desktop.windows(process.pid):
                     title = window["title"].lower()
@@ -241,7 +241,7 @@ def run_host_session(runtime: Path, arguments: list[str], report: dict, keep_fra
                         "search" in title or "搜索" in title
                     ):
                         report["eslyric-search-dialog"] = window
-                        (profile / "nora-native/eslyric-search-dialog.json").write_text(
+                        (profile / "shix-native/eslyric-search-dialog.json").write_text(
                             json.dumps(window, ensure_ascii=False, indent=2), encoding="utf-8")
                         lists = [child for child in window["children"] if child["class"] == "libPPUI:CListControl"]
                         if lists and time.time() - marker.stat().st_mtime > 3:
@@ -259,7 +259,7 @@ def run_host_session(runtime: Path, arguments: list[str], report: dict, keep_fra
                             desktop.api.PostMessageW(control, 0x0101, 0x0D, 0)
                             verified.write_text(window["title"], encoding="utf-8")
                         break
-            if not eslyric_dialog_closed and verified.exists() and (profile / "nora-native/eslyric-selection-verified").exists():
+            if not eslyric_dialog_closed and verified.exists() and (profile / "shix-native/eslyric-selection-verified").exists():
                 dialog = report.get("eslyric-search-dialog")
                 if dialog:
                     desktop.api.PostMessageW(dialog["handle"], 0x0010, 0, 0)
@@ -278,13 +278,13 @@ def run_host_session(runtime: Path, arguments: list[str], report: dict, keep_fra
                     print(f"Real host checks phase {phase}", flush=True)
                     progress = phase
                 if results.get("completed"):
-                    metrics = profile / "nora-native/window-performance.json"
+                    metrics = profile / "shix-native/window-performance.json"
                     if metrics.is_file():
                         report["window-performance"] = json.loads(metrics.read_text(encoding="utf-8"))
                     HOST_PREVIEWS.mkdir(parents=True, exist_ok=True)
                     REPORTS.mkdir(parents=True, exist_ok=True)
                     for name in ("spectrum-levels.json", "playlist-menu.json"):
-                        src = profile / "nora-native" / name
+                        src = profile / "shix-native" / name
                         if src.is_file():
                             shutil.copy2(src, REPORTS / name)
                     for name in (
@@ -301,11 +301,11 @@ def run_host_session(runtime: Path, arguments: list[str], report: dict, keep_fra
                         "native-host-embedded-art.png",
                         "native-host-eslyric.png",
                     ):
-                        src = profile / "nora-native" / name
+                        src = profile / "shix-native" / name
                         if src.is_file():
                             shutil.copy2(src, HOST_PREVIEWS / name)
-                    preferences_image = profile / "nora-native/native-preferences.bmp"
-                    motion = profile / "nora-native/audio-motion"
+                    preferences_image = profile / "shix-native/native-preferences.bmp"
+                    motion = profile / "shix-native/audio-motion"
                     if keep_frames and motion.is_dir():
                         shutil.copytree(motion, HOST_PREVIEWS / "audio-motion", dirs_exist_ok=True)
                     if preferences_image.is_file():
@@ -362,19 +362,19 @@ def isolated_host(source: Path, package: Path, report: dict, eslyric: Path | Non
 
     profile = runtime / "profile"
     components = profile / "user-components-x64"
-    dest = components / "foo_uie_nora"
+    dest = components / "foo_uie_shix"
     dest.mkdir(parents=True)
     with zipfile.ZipFile(package) as archive:
         archive.extractall(dest)
 
-    harness = ROOT / "build/foo_nora_checks.dll"
+    harness = ROOT / "build/foo_shix_checks.dll"
     if not harness.is_file():
-        raise RuntimeError("Run tools/build.py to build foo_nora_checks.dll")
-    h_dest = components / "foo_nora_checks"
+        raise RuntimeError("Run tools/build.py to build foo_shix_checks.dll")
+    h_dest = components / "foo_shix_checks"
     h_dest.mkdir(parents=True)
     shutil.copy2(harness, h_dest / harness.name)
 
-    state_dir = profile / "nora-native"
+    state_dir = profile / "shix-native"
     state_dir.mkdir(parents=True)
     (state_dir / "run-host-checks").touch()
     if eslyric:
@@ -442,7 +442,7 @@ def isolated_host(source: Path, package: Path, report: dict, eslyric: Path | Non
     report["host"] = {"loaded": False, "runtime": str(runtime.relative_to(ROOT))}
     run_host_session(runtime, ["/add", *map(str, fixtures)], report["host"], keep_frames)
 
-    state_dir = runtime / "profile/nora-native"
+    state_dir = runtime / "profile/shix-native"
     saved_state = json.loads((state_dir / "state.json").read_text(encoding="utf-8"))
     active_browse = saved_state.get("browsing", {}).get(saved_state.get("last_playlist", ""), {})
     saved_anchor = active_browse.get("detail_track", "")
@@ -455,8 +455,8 @@ def isolated_host(source: Path, package: Path, report: dict, eslyric: Path | Non
     relocated = ROOT / ".runtime" / ("host-relocated-" + str(time.time_ns()))
     shutil.copytree(runtime, relocated)
     for name in ("component-status.json", "host-check-results.json"):
-        (relocated / "profile/nora-native" / name).unlink(missing_ok=True)
-    relocated_state = relocated / "profile/nora-native"
+        (relocated / "profile/shix-native" / name).unlink(missing_ok=True)
+    relocated_state = relocated / "profile/shix-native"
     shutil.copy2(relocated_state / "state.json", relocated_state / "state.json.bak")
     (relocated_state / "state.json.corrupt").unlink(missing_ok=True)
     (relocated_state / "state.json").write_text('{"browsing": {"interrupted": {}', encoding="utf-8")
@@ -497,20 +497,20 @@ def main() -> None:
 
     try:
         manifest = json.loads((ROOT / "dist/build-manifest.json").read_text(encoding="utf-8"))
-        package = ROOT / f"dist/Nora-for-foobar2000-{VERSION}.fb2k-component"
+        package = ROOT / f"dist/foobar2000-shix-{VERSION}.fb2k-component"
         report["version"] = VERSION
 
         check(manifest["version"] == VERSION, "release version matches version.h")
         check(manifest["source-sha256"] == source_sha256(), "build manifest matches current native sources")
         check(
-            manifest["preview-sha256"] == hashlib.sha256((ROOT / "dist/nora_native_preview.exe").read_bytes()).hexdigest(),
+            manifest["preview-sha256"] == hashlib.sha256((ROOT / "dist/shix_native_preview.exe").read_bytes()).hexdigest(),
             "preview executable matches build manifest",
         )
         check(hashlib.sha256(package.read_bytes()).hexdigest() == manifest["package-sha256"], "package SHA256 matches manifest")
 
         with zipfile.ZipFile(package) as archive:
-            check("foo_uie_nora.dll" in archive.namelist(), "package contains foo_uie_nora.dll")
-            dll = archive.read("foo_uie_nora.dll")
+            check("foo_uie_shix.dll" in archive.namelist(), "package contains foo_uie_shix.dll")
+            dll = archive.read("foo_uie_shix.dll")
             check(hashlib.sha256(dll).hexdigest() == manifest["component-sha256"], "packaged DLL matches dist binary")
             pe_off = struct.unpack_from("<I", dll, 0x3C)[0]
             check(dll[pe_off : pe_off + 4] == b"PE\0\0" and struct.unpack_from("<H", dll, pe_off + 4)[0] == 0x8664, "component DLL is x64")
@@ -533,7 +533,7 @@ def main() -> None:
             check(count > 0, name + " checks passed")
 
         subprocess.run(
-            [str(ROOT / "dist/nora_native_preview.exe"), "--snapshot", str(SNAPSHOTS)],
+            [str(ROOT / "dist/shix_native_preview.exe"), "--snapshot", str(SNAPSHOTS)],
             check=True,
             timeout=45,
             creationflags=subprocess.CREATE_NO_WINDOW,
@@ -544,42 +544,42 @@ def main() -> None:
 
         from PIL import Image, ImageChops, ImageStat
         expected_images = [
-            ("nora-01-coverflow.png", (1440, 900)),
-            ("nora-07-coverflow-tracks.png", (1440, 900)),
-            ("nora-gallery-tracks-dpi125.png", (1920, 1125)),
-            ("nora-coverflow-dpi125.png", (1920, 1125)),
-            ("nora-wall-dpi125.png", (1920, 1125)),
-            ("nora-lyrics-single.png", (1440, 900)),
-            ("nora-02-album-wall.png", (1440, 900)),
-            ("nora-03-detail-editorial.png", (1440, 900)),
-            ("nora-04-queue-popover.png", (1440, 900)),
-            ("nora-05-immersive-lyrics.png", (1440, 900)),
-            ("nora-lyrics-compact.png", (640, 480)),
-            ("nora-lyrics-search.png", (1000, 700)),
-            ("nora-06-detail-sleeve-vol.png", (1440, 900)),
-            ("nora-1600x1000.png", (1600, 1000)),
-            ("nora-1000x700.png", (1000, 700)),
-            ("nora-640x480.png", (640, 480)),
-            ("nora-dock-seek.png", (1440, 900)),
-            ("nora-dock-volume.png", (640, 480)),
-            ("nora-1440x900-dpi150.png", (2160, 1350)),
-            ("nora-theme-graphite.png", (1440, 900)),
-            ("nora-08-list-mode.png", (1440, 900)),
-            ("nora-theme-silver.png", (1440, 900)),
-            ("nora-theme-silver-wall.png", (1440, 900)),
-            ("nora-theme-silver-list.png", (1440, 900)),
-            ("nora-theme-silver-detail.png", (1440, 900)),
-            ("nora-theme-silver-lyrics.png", (1440, 900)),
-            ("nora-compact-lyrics.png", (640, 480)),
-            ("nora-compact-detail.png", (640, 480)),
-            ("nora-320-detail.png", (320, 600)),
-            ("nora-320-short.png", (320, 300)),
-            ("nora-long-title.png", (640, 480)),
-            ("nora-compact-queue.png", (640, 480)),
-            ("nora-scrolled-overview.png", (1000, 700)),
-            ("nora-empty-light.png", (1440, 900)),
-            ("nora-empty-coverflow.png", (1440, 900)),
-            ("nora-empty-dark.png", (1440, 900)),
+            ("shix-01-coverflow.png", (1440, 900)),
+            ("shix-07-coverflow-tracks.png", (1440, 900)),
+            ("shix-gallery-tracks-dpi125.png", (1920, 1125)),
+            ("shix-coverflow-dpi125.png", (1920, 1125)),
+            ("shix-wall-dpi125.png", (1920, 1125)),
+            ("shix-lyrics-single.png", (1440, 900)),
+            ("shix-02-album-wall.png", (1440, 900)),
+            ("shix-03-detail-editorial.png", (1440, 900)),
+            ("shix-04-queue-popover.png", (1440, 900)),
+            ("shix-05-immersive-lyrics.png", (1440, 900)),
+            ("shix-lyrics-compact.png", (640, 480)),
+            ("shix-lyrics-search.png", (1000, 700)),
+            ("shix-06-detail-sleeve-vol.png", (1440, 900)),
+            ("shix-1600x1000.png", (1600, 1000)),
+            ("shix-1000x700.png", (1000, 700)),
+            ("shix-640x480.png", (640, 480)),
+            ("shix-dock-seek.png", (1440, 900)),
+            ("shix-dock-volume.png", (640, 480)),
+            ("shix-1440x900-dpi150.png", (2160, 1350)),
+            ("shix-theme-graphite.png", (1440, 900)),
+            ("shix-08-list-mode.png", (1440, 900)),
+            ("shix-theme-silver.png", (1440, 900)),
+            ("shix-theme-silver-wall.png", (1440, 900)),
+            ("shix-theme-silver-list.png", (1440, 900)),
+            ("shix-theme-silver-detail.png", (1440, 900)),
+            ("shix-theme-silver-lyrics.png", (1440, 900)),
+            ("shix-compact-lyrics.png", (640, 480)),
+            ("shix-compact-detail.png", (640, 480)),
+            ("shix-320-detail.png", (320, 600)),
+            ("shix-320-short.png", (320, 300)),
+            ("shix-long-title.png", (640, 480)),
+            ("shix-compact-queue.png", (640, 480)),
+            ("shix-scrolled-overview.png", (1000, 700)),
+            ("shix-empty-light.png", (1440, 900)),
+            ("shix-empty-coverflow.png", (1440, 900)),
+            ("shix-empty-dark.png", (1440, 900)),
         ]
         for fname, size in expected_images:
             with Image.open(SNAPSHOTS / fname) as img:
@@ -606,7 +606,7 @@ def main() -> None:
             for frames_dir in (SNAPSHOTS / "browse-motion", SNAPSHOTS / "coverflow-motion"):
                 shutil.rmtree(frames_dir, ignore_errors=True)
 
-        with Image.open(SNAPSHOTS / "nora-01-coverflow.png") as image:
+        with Image.open(SNAPSHOTS / "shix-01-coverflow.png") as image:
             waveform = image.convert("RGB").crop((470, 848, 1165, 880))
             colored = sum(r > g * 1.08 and g > b * 1.08 and r > 110 for r, g, b in waveform.getdata())
             remaining = sum(45 < r < 165 and abs(r - g) < 18 and abs(g - b) < 22
@@ -614,7 +614,7 @@ def main() -> None:
             check(colored > 80 and remaining > 800,
                   "resting playback bar shows persistent played and remaining waveform envelopes")
 
-        # Static audit across Nora sources and docs
+        # Static audit across foobar2000-shix sources and docs
         project_root = ROOT
         for path in project_root.rglob("*"):
             if not path.is_file():

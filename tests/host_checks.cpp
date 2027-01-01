@@ -27,8 +27,8 @@
 #include <functional>
 #include <initializer_list>
 
-DECLARE_COMPONENT_VERSION("Nora Host Checks", NORA_NATIVE_VERSION, "Isolated integration checks.");
-VALIDATE_COMPONENT_FILENAME("foo_nora_checks.dll");
+DECLARE_COMPONENT_VERSION("Shix Host Checks", SHIX_NATIVE_VERSION, "Isolated integration checks.");
+VALIDATE_COMPONENT_FILENAME("foo_shix_checks.dll");
 
 namespace {
 
@@ -56,7 +56,7 @@ public:
     static inline std::vector<std::string> files;
     unsigned get_num_items() override { return 2; }
     void get_item_name(unsigned index, pfc::string_base& name) override {
-        name = index == 0 ? "Nora selection check" : "Nora hidden selection check";
+        name = index == 0 ? "Shix selection check" : "Shix hidden selection check";
     }
     bool get_item_description(unsigned, pfc::string_base&) override { return false; }
     GUID get_item_guid(unsigned index) override {
@@ -327,7 +327,7 @@ public:
     void on_init() override {
         auto dir = amber::preferences::profile_dir();
         if (dir.empty()) return;
-        if (std::filesystem::exists(dir / "bootstrap-cui-nora")) {
+        if (std::filesystem::exists(dir / "bootstrap-cui-shix")) {
             dir_ = dir;
             bootstrap_cui_ = true;
             timer_wnd_ = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
@@ -954,15 +954,15 @@ private:
         check_track_shortcuts(expected);
         SelectionCommand::files.clear();
         MenuProbe native{window, 0};
-        native.command_label = L"Nora selection check";
+        native.command_label = L"Shix selection check";
         native.run([&] { SendMessageW(window, WM_RBUTTONUP, 0, row_point(0)); });
         record(native.dispatched && !native.timed_out && SelectionCommand::files == expected &&
                native.children.contains(L"标签转换") && native.children.contains(L"添加到") &&
-               native.count_label(L"Nora hidden selection check") == 0,
+               native.count_label(L"Shix hidden selection check") == 0,
                "ordinary right-click runs a native component command on both selected files and respects hidden commands");
         SelectionCommand::files.clear();
         MenuProbe extended{window, 0};
-        extended.command_label = L"Nora hidden selection check";
+        extended.command_label = L"Shix hidden selection check";
         extended.run([&] { SendMessageW(window, WM_RBUTTONUP, MK_SHIFT, row_point(0)); });
         record(extended.dispatched && !extended.timed_out && SelectionCommand::files == expected &&
                !extended.children.contains(L"标签转换") && !extended.children.contains(L"添加到"),
@@ -1201,7 +1201,7 @@ private:
         push_u32(layout_buf, 1); // preset count
         push_bytes(layout_buf, &kAmberPanelGuid, sizeof(kAmberPanelGuid));
         push_u32(layout_buf, 4);
-        push_bytes(layout_buf, "Nora", 4);
+        push_bytes(layout_buf, "Shix", 4);
         push_u32(layout_buf, 0); // default panel config
 
         std::vector<uint8_t> misc_buf;

@@ -1,4 +1,4 @@
-"""Build a clean, click-and-play portable foobar2000 x64 bundle with the Nora component."""
+"""Build a clean, click-and-play portable foobar2000 x64 bundle with the foobar2000-shix component."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from release import VERSION, source_sha256
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 
-NORA_PANEL_GUID = uuid.UUID("815ca598-4616-45e5-9e04-2d8634e04cd1")
+SHIX_PANEL_GUID = uuid.UUID("815ca598-4616-45e5-9e04-2d8634e04cd1")
 DUI_MODULE_GUID = uuid.UUID("6ebce8de-a55c-4e09-9efe-a8b6a66d69fd")
 CUI_MODULE_GUID = uuid.UUID("f12d0a24-a8a4-4618-9659-6f66de067524")
 
@@ -35,8 +35,8 @@ FORBIDDEN_EXTENSIONS = {".pdb", ".log", ".tmp", ".bak", ".corrupt", ".dmp"}
 FORBIDDEN_PROFILE_NAMES = {
     "amber",
     "amber-native",
-    "nora",
-    "nora-native",
+    "shix",
+    "shix-native",
     "cache",
     "crash reports",
     "index-data",
@@ -121,8 +121,8 @@ def copy_clean_tree(src: Path, dst: Path) -> None:
         shutil.copy2(item, dst / item.name)
 
 
-def build_nora_dui_theme() -> bytes:
-    """Generate a clean foobar2000 2.x Default UI theme.fth with Nora filling the main window."""
+def build_shix_dui_theme() -> bytes:
+    """Generate a clean foobar2000 2.x Default UI theme.fth with Shix filling the main window."""
     def pack_chunk(chunk_guid: str, payload: bytes) -> bytes:
         return (
             uuid.UUID(chunk_guid).bytes_le
@@ -137,12 +137,12 @@ def build_nora_dui_theme() -> bytes:
     chunk1_data = struct.pack("<II", 0, 1) + menu_bar_guid + struct.pack("<III", 0x123, 0, 0)
     main_layout_guid = uuid.UUID("6872cafd-f704-4a1f-9223-b1249c4ee2f5").bytes_le
     element_names_guid = uuid.UUID("9cf8150d-f2e6-420c-85ee-13256771d0dd").bytes_le
-    nora_guid_bytes = NORA_PANEL_GUID.bytes_le
-    nora_name = b"Nora"
-    names_payload = struct.pack("<I", 1) + nora_guid_bytes + struct.pack("<I", len(nora_name)) + nora_name
+    shix_guid_bytes = SHIX_PANEL_GUID.bytes_le
+    shix_name = b"Shix"
+    names_payload = struct.pack("<I", 1) + shix_guid_bytes + struct.pack("<I", len(shix_name)) + shix_name
     chunk2_data = (
         struct.pack("<I", 2)
-        + main_layout_guid + struct.pack("<I", len(nora_guid_bytes)) + nora_guid_bytes
+        + main_layout_guid + struct.pack("<I", len(shix_guid_bytes)) + shix_guid_bytes
         + element_names_guid + struct.pack("<I", len(names_payload)) + names_payload
     )
     chunk3_data = struct.pack("<I", 0)
@@ -181,16 +181,16 @@ def write_clean_config_sqlite(db_path: Path, use_columns_ui: bool, has_columns_u
         cur.executemany(
             "INSERT INTO configInts VALUES (?, ?)",
             [
-                ("nora.appearance", 3),
-                ("nora.focusLyricFontSize", 38),
-                ("nora.lyricFontSize", 38),
-                ("nora.lyrics", 1),
-                ("nora.reduceMotion", 0),
-                ("nora.spectrum", 1),
-                ("nora.startView", 0),
-                ("nora.translatedLyrics", 1),
-                ("nora.vuReference", -12),
-                ("nora.waveform", 1),
+                ("shix.appearance", 3),
+                ("shix.focusLyricFontSize", 38),
+                ("shix.lyricFontSize", 38),
+                ("shix.lyrics", 1),
+                ("shix.reduceMotion", 0),
+                ("shix.spectrum", 1),
+                ("shix.startView", 0),
+                ("shix.translatedLyrics", 1),
+                ("shix.vuReference", -12),
+                ("shix.waveform", 1),
                 ("core.activePlaylistIndex", 0),
                 ("core.configVersion", 2000),
             ],
@@ -235,18 +235,18 @@ def install_verified_eslyric_searchers(profile: Path) -> None:
 
 def bootstrap_seamless_columns_ui(staging: Path, has_eslyric: bool) -> dict[str, str]:
     """Use foobar2000 itself on an isolated desktop to write an official zero-chrome Columns UI config."""
-    harness = ROOT / "build" / "foo_nora_checks.dll"
+    harness = ROOT / "build" / "foo_shix_checks.dll"
     if not harness.is_file():
-        raise RuntimeError("Run tools/build.py first to build build/foo_nora_checks.dll")
+        raise RuntimeError("Run tools/build.py first to build build/foo_shix_checks.dll")
 
     profile = staging / "profile"
-    h_dir = profile / "user-components-x64" / "foo_nora_checks"
+    h_dir = profile / "user-components-x64" / "foo_shix_checks"
     h_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(harness, h_dir / harness.name)
 
-    state_dir = profile / "nora-native"
+    state_dir = profile / "shix-native"
     state_dir.mkdir(parents=True, exist_ok=True)
-    (state_dir / "bootstrap-cui-nora").touch()
+    (state_dir / "bootstrap-cui-shix").touch()
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -278,7 +278,7 @@ def bootstrap_seamless_columns_ui(staging: Path, has_eslyric: bool) -> dict[str,
     kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
-    desk_name = "NoraPortableBootstrap" + str(time.time_ns())
+    desk_name = "ShixPortableBootstrap" + str(time.time_ns())
     desk = user32.CreateDesktopW(desk_name, None, None, 0, 0x10000000, None)
     if not desk:
         raise ctypes.WinError(ctypes.get_last_error())
@@ -385,10 +385,10 @@ def bootstrap_seamless_columns_ui(staging: Path, has_eslyric: bool) -> dict[str,
 
 
 def verify_component_package() -> Path:
-    package = DIST / f"Nora-for-foobar2000-{VERSION}.fb2k-component"
+    package = DIST / f"foobar2000-shix-{VERSION}.fb2k-component"
     manifest_path = DIST / "build-manifest.json"
     if not package.is_file() or not manifest_path.is_file():
-        raise RuntimeError("Run tools/build.py first to build Nora for foobar2000 component and build-manifest.json")
+        raise RuntimeError("Run tools/build.py first to build foobar2000-shix component and build-manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("version") != VERSION:
         raise RuntimeError("dist/build-manifest.json version does not match version.h")
@@ -399,9 +399,9 @@ def verify_component_package() -> Path:
     if sha256_file(package) != manifest.get("package-sha256"):
         raise RuntimeError("Component package SHA256 does not match dist/build-manifest.json")
     expected_checks = manifest.get("checks-dll-sha256")
-    checks_dll = ROOT / "build" / "foo_nora_checks.dll"
+    checks_dll = ROOT / "build" / "foo_shix_checks.dll"
     if expected_checks and checks_dll.is_file() and sha256_file(checks_dll) != expected_checks:
-        raise RuntimeError("build/foo_nora_checks.dll does not match dist/build-manifest.json; run tools/build.py")
+        raise RuntimeError("build/foo_shix_checks.dll does not match dist/build-manifest.json; run tools/build.py")
     return package
 
 
@@ -421,7 +421,7 @@ def audit_staging(staging: Path) -> list[str]:
                 if p.is_file() and p.suffix.lower() in (".lrc", ".krc", ".qrc", ".srt"):
                     raise RuntimeError(f"Cached lyric file leaked into eslyric-data ({p.name})")
     user_components = profile / "user-components-x64"
-    if (user_components / "foo_nora_checks").exists() or (user_components / "foo_amber_checks").exists():
+    if (user_components / "foo_shix_checks").exists() or (user_components / "foo_amber_checks").exists():
         raise RuntimeError("Test harness must not be included in release bundle")
     for path in staging.rglob("*"):
         if not path.is_file():
@@ -451,7 +451,7 @@ def build_readme_text(seamless_cui: bool, included_extras: list[str]) -> str:
     mode_line = (
         "- Uses Columns UI in zero-toolbar, zero-status-bar light mode; clicking Close minimizes to the system tray (right-click the tray icon to exit).\n"
         if seamless_cui
-        else "- Uses Default UI in light mode with Nora pre-configured as the main window panel.\n"
+        else "- Uses Default UI in light mode with Shix pre-configured as the main window panel.\n"
     )
     extras_lower = {c.lower() for c in included_extras}
     extra_lines: list[str] = []
@@ -472,7 +472,7 @@ def build_readme_text(seamless_cui: bool, included_extras: list[str]) -> str:
     if audio_labels:
         extra_lines.append(f"- Includes audio components ({', '.join(audio_labels)}).\n")
     return (
-        "foobar2000 + Nora\n"
+        "foobar2000-shix\n"
         "\n"
         "Usage\n"
         "1. Extract this archive to any writable folder.\n"
@@ -483,9 +483,9 @@ def build_readme_text(seamless_cui: bool, included_extras: list[str]) -> str:
         "Notes\n"
         + mode_line
         + "".join(extra_lines)
-        + "- Runs in portable mode via portable_mode_enabled; panel data is stored in profile/nora-native.\n"
-        "- When local or embedded lyrics are missing, the Nora panel may query music.163.com, y.qq.com, lyrics.kugou.com, and lrclib.net over HTTPS.\n"
-        "- Component license and third-party notices are located in profile/user-components-x64/foo_uie_nora.\n"
+        + "- Runs in portable mode via portable_mode_enabled; panel data is stored in profile/shix-native.\n"
+        "- When local or embedded lyrics are missing, the Shix panel may query music.163.com, y.qq.com, lyrics.kugou.com, and lrclib.net over HTTPS.\n"
+        "- Third-party notices are located in profile/user-components-x64/foo_uie_shix.\n"
     )
 
 
@@ -532,10 +532,10 @@ def package_portable(
 
         profile = staging / "profile"
         user_components = profile / "user-components-x64"
-        nora_dir = user_components / "foo_uie_nora"
-        nora_dir.mkdir(parents=True)
+        shix_dir = user_components / "foo_uie_shix"
+        shix_dir.mkdir(parents=True)
         with zipfile.ZipFile(package) as archive:
-            archive.extractall(nora_dir)
+            archive.extractall(shix_dir)
 
         source_user_components = source_dir / "profile" / "user-components-x64"
         requested = list(include_components)
@@ -568,7 +568,7 @@ def package_portable(
             clean_name = name.strip()
             if not clean_name or "/" in clean_name or "\\" in clean_name or clean_name in (".", ".."):
                 raise RuntimeError(f"Invalid component folder name {name}")
-            if clean_name.lower() in ("foo_uie_nora", "foo_nora_checks", "foo_uie_amber", "foo_amber_checks"):
+            if clean_name.lower() in ("foo_uie_shix", "foo_shix_checks", "foo_uie_amber", "foo_amber_checks"):
                 continue
             src_comp = source_user_components / clean_name
             if not src_comp.is_dir():
@@ -585,14 +585,14 @@ def package_portable(
             write_clean_config_sqlite(profile / "config.sqlite", use_columns_ui=True, has_columns_ui=True)
             bootstrap_info = bootstrap_seamless_columns_ui(staging, has_eslyric)
         else:
-            (profile / "theme.fth").write_bytes(build_nora_dui_theme())
+            (profile / "theme.fth").write_bytes(build_shix_dui_theme())
             write_clean_config_sqlite(profile / "config.sqlite", use_columns_ui=False, has_columns_ui=has_cui)
             if has_eslyric:
                 install_verified_eslyric_searchers(profile)
 
         license_file = ROOT / "LICENSE"
         if license_file.is_file():
-            shutil.copy2(license_file, nora_dir / "LICENSE.txt")
+            shutil.copy2(license_file, shix_dir / "LICENSE.txt")
         (staging / "README.txt").write_text(build_readme_text(seamless_cui, included_extras), encoding="utf-8")
 
         warnings = audit_staging(staging)
@@ -621,7 +621,7 @@ def package_portable(
             "files": file_count,
             "size-bytes": output_zip.stat().st_size,
             "sha256": sha256_file(output_zip),
-            "included-components": ["foo_uie_nora", *included_extras],
+            "included-components": ["foo_uie_shix", *included_extras],
             "ui-host": "Columns UI (seamless)" if seamless_cui else "Default UI",
             "bootstrap": bootstrap_info.get("bootstrap", ""),
             "click-and-play": True,
@@ -639,7 +639,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=DIST / "foobar2000-Nora.zip",
+        default=DIST / "foobar2000-shix.zip",
         help="Destination zip path",
     )
     parser.add_argument(

@@ -639,7 +639,7 @@ public:
             sync_playback_metadata(state);
             break;
         case Command::lyrics_search:
-            state.show_notice(L"在 foobar2000 中使用 ESLyric 搜索", 3.0);
+            state.show_notice(ui_text(state, L"在 foobar2000 中使用 ESLyric 搜索", L"Use ESLyric in foobar2000 to search lyrics"), 3.0);
             break;
         case Command::commit_rename_playlist: {
             size_t idx = state.rename_playlist_index;
@@ -657,7 +657,7 @@ public:
             if (!name.empty() && idx < playlists_.size()) {
                 playlists_[idx].name = name;
                 sync_playlists(state);
-                state.show_notice(L"已重命名列表");
+                state.show_notice(ui_text(state, L"已重命名列表", L"Playlist renamed"));
             }
             break;
         }
@@ -676,7 +676,7 @@ public:
                 }
                 sync_playlists(state);
                 update_fluid_target(state);
-                state.show_notice(L"已删除播放列表");
+                state.show_notice(ui_text(state, L"已删除播放列表", L"Playlist removed"));
             }
             break;
         case Command::playlist_context: {
@@ -997,7 +997,9 @@ public:
                 if (!added.empty()) {
                     queued_tracks_.insert(value > 0.f ? queued_tracks_.begin() : queued_tracks_.end(), added.begin(), added.end());
                     sync_queue(state);
-                    state.show_notice(value > 0.f ? L"已设为下一首播放" : L"已加入队尾");
+                    state.show_notice(value > 0.f
+                        ? ui_text(state, L"已设为下一首播放", L"Queued to play next")
+                        : ui_text(state, L"已加入队尾", L"Added to queue"));
                 }
             } else if (state.playlist_index < playlists_.size() &&
                        state.detail_album_index < playlists_[state.playlist_index].albums.size()) {
@@ -1022,7 +1024,7 @@ public:
             break;
         case Command::locate_playing_playlist: {
             if (!state.playback.playing || playing_playlist_idx_ >= playlists_.size()) {
-                state.show_notice(L"未在播放", 2.0);
+                state.show_notice(ui_text(state, L"未在播放", L"Not playing"), 2.0);
                 break;
             }
             state.favorites_view = false;
@@ -1086,7 +1088,7 @@ public:
             const double step = (value > 0.01f && value < 10.f) ? static_cast<double>(value) : 0.5;
             state.user_lyric_offset = std::clamp(state.user_lyric_offset - step, -600.0, 600.0);
             wchar_t msg[40]{};
-            swprintf(msg, 40, L"歌词提前 %.1fs", step);
+            swprintf(msg, 40, is_english_ui(state) ? L"Lyrics -%.1fs" : L"歌词提前 %.1fs", step);
             state.show_notice(msg, 2.0);
             break;
         }
@@ -1094,13 +1096,13 @@ public:
             const double step = (value > 0.01f && value < 10.f) ? static_cast<double>(value) : 0.5;
             state.user_lyric_offset = std::clamp(state.user_lyric_offset + step, -600.0, 600.0);
             wchar_t msg[40]{};
-            swprintf(msg, 40, L"歌词延后 %.1fs", step);
+            swprintf(msg, 40, is_english_ui(state) ? L"Lyrics +%.1fs" : L"歌词延后 %.1fs", step);
             state.show_notice(msg, 2.0);
             break;
         }
         case Command::lyric_offset_reset:
             state.user_lyric_offset = 0.0;
-            state.show_notice(L"歌词时序已恢复", 2.0);
+            state.show_notice(ui_text(state, L"歌词时序已恢复", L"Lyrics offset reset"), 2.0);
             break;
         case Command::browse_add_files:
         case Command::browse_add_folder:
@@ -1147,7 +1149,7 @@ public:
                 if (added) {
                     if (index == state.playlist_index) rebuild_albums(state);
                     sync_playlists(state);
-                    state.show_notice(L"已添加到 " + playlists_[index].name);
+                    state.show_notice(std::wstring(ui_text(state, L"已添加到 ", L"Added to ")) + playlists_[index].name);
                 }
                 break;
             }
@@ -1162,7 +1164,7 @@ public:
                 playlists_[index].albums.push_back(std::move(copy));
                 if (index == state.playlist_index) rebuild_albums(state);
                 sync_playlists(state);
-                state.show_notice(L"已添加到 " + playlists_[index].name);
+                state.show_notice(std::wstring(ui_text(state, L"已添加到 ", L"Added to ")) + playlists_[index].name);
             }
             break;
         }
@@ -1242,7 +1244,9 @@ public:
             }
             sync_playlists(state);
             update_fluid_target(state);
-            state.show_notice(redo ? L"已重做列表更改" : L"已撤销列表更改");
+            state.show_notice(redo
+                ? ui_text(state, L"已重做列表更改", L"Playlist change redone")
+                : ui_text(state, L"已撤销列表更改", L"Playlist change undone"));
             break;
         }
         case Command::delete_track: {
@@ -1511,12 +1515,12 @@ public:
             state.cf.target = static_cast<double>(to);
             state.cf.pos = static_cast<double>(to);
             state.cf.vel = 0.0;
-            state.show_notice(L"已调整专辑顺序", 1.4);
+            state.show_notice(ui_text(state, L"已调整专辑顺序", L"Album order updated"), 1.4);
             update_fluid_target(state);
             break;
         }
         case Command::sort_tracks: {
-            if (index > 4 || state.albums.empty()) break;
+            if (index >= kTrackSortCount || state.albums.empty()) break;
             const bool desc = (index != 4) && (value < -0.5f);
             const auto& flat = flat_playlist_tracks(state);
             if (flat.size() < 2) break;
@@ -1531,23 +1535,72 @@ public:
                     for (auto& ch : out) ch = static_cast<wchar_t>(std::towlower(ch));
                     return out;
                 };
+                auto cmp_w_dir = [&](const std::wstring& x, const std::wstring& y) -> int {
+                    const auto lx = lower_w(x), ly = lower_w(y);
+                    if (lx.empty() != ly.empty()) return lx.empty() ? 1 : -1;
+                    const int c = lx.compare(ly);
+                    return desc ? -c : c;
+                };
+                auto cmp_num_dir = [&](auto x, auto y) -> int {
+                    if ((x == 0) != (y == 0)) return (x == 0) ? 1 : -1;
+                    if (x == y) return 0;
+                    const int c = x < y ? -1 : 1;
+                    return desc ? -c : c;
+                };
+                auto spec_rank = [](const Track& trk) -> uint64_t {
+                    if (trk.rate == 0) return 0;
+                    if (trk.bits == 1 && trk.rate >= 2822400u) return 100000000000ull + static_cast<uint64_t>(trk.rate);
+                    return static_cast<uint64_t>(trk.rate) * static_cast<uint64_t>(std::max(1u, trk.bits));
+                };
                 std::stable_sort(order.begin(), order.end(), [&](const PlaylistTrackRef& a, const PlaylistTrackRef& b) {
                     const auto& alb_a = state.albums[a.album_index];
                     const auto& alb_b = state.albums[b.album_index];
                     const auto& ta = alb_a.tracks[a.track_index];
                     const auto& tb = alb_b.tracks[b.track_index];
-                    if (index == 0) {
-                        const auto ka = lower_w(ta.title), kb = lower_w(tb.title);
-                        if (ka != kb) return desc ? (ka > kb) : (ka < kb);
-                    } else if (index == 1) {
-                        const auto ka = lower_w(ta.credited_artists()), kb = lower_w(tb.credited_artists());
-                        if (ka != kb) return desc ? (ka > kb) : (ka < kb);
-                    } else if (index == 2) {
-                        const auto ka = lower_w(ta.album.empty() ? alb_a.title : ta.album);
-                        const auto kb = lower_w(tb.album.empty() ? alb_b.title : tb.album);
-                        if (ka != kb) return desc ? (ka > kb) : (ka < kb);
-                    } else if (index == 3) {
+                    switch (index) {
+                    case 0:
+                        if (int c = cmp_w_dir(ta.title, tb.title); c != 0) return c < 0;
+                        break;
+                    case 1:
+                        if (int c = cmp_w_dir(ta.credited_artists(), tb.credited_artists()); c != 0) return c < 0;
+                        break;
+                    case 2:
+                        if (int c = cmp_w_dir(ta.album.empty() ? alb_a.title : ta.album, tb.album.empty() ? alb_b.title : tb.album); c != 0)
+                            return c < 0;
+                        break;
+                    case 3:
                         if (ta.duration != tb.duration) return desc ? (ta.duration > tb.duration) : (ta.duration < tb.duration);
+                        break;
+                    case 5:
+                        if (int c = cmp_w_dir(ta.year.empty() ? alb_a.year : ta.year, tb.year.empty() ? alb_b.year : tb.year); c != 0)
+                            return c < 0;
+                        break;
+                    case 6:
+                        if (int c = cmp_w_dir(!ta.codec.empty() ? ta.codec : ta.spec, !tb.codec.empty() ? tb.codec : tb.spec); c != 0)
+                            return c < 0;
+                        break;
+                    case 7:
+                        if (int c = cmp_num_dir(spec_rank(ta), spec_rank(tb)); c != 0) return c < 0;
+                        break;
+                    case 8:
+                        if (int c = cmp_num_dir(ta.bitrate, tb.bitrate); c != 0) return c < 0;
+                        break;
+                    case 9:
+                        if (int c = cmp_num_dir(ta.file_size, tb.file_size); c != 0) return c < 0;
+                        break;
+                    case 10:
+                        if (int c = cmp_w_dir(ta.genre, tb.genre); c != 0) return c < 0;
+                        break;
+                    case 11:
+                        if (int c = cmp_w_dir(ta.composer, tb.composer); c != 0) return c < 0;
+                        break;
+                    case 12:
+                        if (ta.disc != tb.disc) return desc ? (ta.disc > tb.disc) : (ta.disc < tb.disc);
+                        if (int c = cmp_num_dir(ta.number, tb.number); c != 0) return c < 0;
+                        break;
+                    case 13:
+                        if (ta.favorite != tb.favorite) return desc ? ta.favorite : !ta.favorite;
+                        break;
                     }
                     return a.source_index < b.source_index;
                 });
@@ -1684,10 +1737,22 @@ private:
                         : 942u;
                     const unsigned jitter = sv.find(L"DSD") != std::wstring_view::npos ? 0u : static_cast<unsigned>(((ti * 73u + 19u) % 140u));
                     t.bitrate = base_br + jitter;
+                    if (sv.find(L"DSD128") != std::wstring_view::npos) { t.bits = 1; t.rate = 5644800; }
+                    else if (sv.find(L"DSD") != std::wstring_view::npos) { t.bits = 1; t.rate = 2822400; }
+                    else if (sv.find(L"24/192") != std::wstring_view::npos) { t.bits = 24; t.rate = 192000; }
+                    else if (sv.find(L"24/96") != std::wstring_view::npos) { t.bits = 24; t.rate = 96000; }
+                    else if (sv.find(L"24/88") != std::wstring_view::npos) { t.bits = 24; t.rate = 88200; }
+                    else { t.bits = 16; t.rate = 44100; }
                 }
+                static constexpr const wchar_t* kDemoGenres[] = {
+                    L"Ambient Jazz", L"Chamber", L"Neo-Classical", L"Downtempo", L"Acoustic", L"Electronic"
+                };
+                t.genre = kDemoGenres[entry.catalog_index % 6];
+                t.composer = src.artist;
                 t.number = static_cast<unsigned>(ti + 1);
                 t.source_index = source_seq++;
                 t.duration = src.tracks[ti].duration;
+                t.file_size = static_cast<uint64_t>(t.duration * static_cast<double>(t.bitrate) * 125.0);
                 t.favorite = state.favorites.count(t.id) > 0;
                 alb.total_duration += t.duration;
                 alb.tracks.push_back(std::move(t));
@@ -1811,7 +1876,9 @@ private:
         for (const auto row : selection.tracks) items.push_back({selection.catalog_index, row, ++queue_entry_sequence_});
         queued_tracks_.insert(next ? queued_tracks_.begin() : queued_tracks_.end(), items.begin(), items.end());
         sync_queue(state);
-        state.show_notice(next ? L"已设为下一首播放" : L"已加入队尾");
+        state.show_notice(next
+            ? ui_text(state, L"已设为下一首播放", L"Queued to play next")
+            : ui_text(state, L"已加入队尾", L"Added to queue"));
     }
 
     UINT run_media_menu(Command context, const DemoPlaylistAlbum& selection, bool liked, State& state, HWND parent, POINT anchor) {
@@ -1846,7 +1913,7 @@ private:
             playlists_.emplace_back("custom-" + std::to_string(++custom_playlist_id_), name, std::vector<size_t>{});
             playlists_.back().albums.push_back(selection);
             sync_playlists(state);
-            state.show_notice(L"已添加到 " + name);
+            state.show_notice(std::wstring(ui_text(state, L"已添加到 ", L"Added to ")) + name);
             return 0;
         }
         if (choice < media_menu::first_playlist) return choice;
@@ -1861,7 +1928,7 @@ private:
         else album->tracks.insert(album->tracks.end(), selection.tracks.begin(), selection.tracks.end());
         if (dest->id == state.active_playlist_id) rebuild_albums(state);
         sync_playlists(state);
-        state.show_notice(L"已添加到 " + dest->name);
+        state.show_notice(std::wstring(ui_text(state, L"已添加到 ", L"Added to ")) + dest->name);
         return 0;
     }
 
@@ -1921,7 +1988,7 @@ private:
             append_submenu(root, lib_m, L"媒体库");
         }
         if (HMENU help_m = CreatePopupMenu()) {
-            AppendMenuW(help_m, MF_STRING, 601, L"关于 Nora for foobar2000");
+            AppendMenuW(help_m, MF_STRING, 601, L"关于 foobar2000-shix");
             append_submenu(root, help_m, L"帮助");
         }
 

@@ -47,6 +47,16 @@ Color dash_hsl_to_rgb(float h, float s, float l, float a = 1.f) {
 
 }
 
+static float responsive_lyric_scale(const State& state, Rect viewport, bool immersive) {
+    const float active_sz = immersive ? state.focus_lyric_font_size : state.lyric_font_size;
+    float s = std::clamp(active_sz / 30.f, .7f, 2.0f);
+    if (immersive) {
+        const float vp_fit = std::clamp(std::min(viewport.w / 560.f, viewport.h / 420.f), .66f, 1.0f);
+        s *= vp_fit;
+    }
+    return s;
+}
+
 std::pair<float, float> Renderer::dashboard_lyric_scroll_bounds(const State& state, Rect viewport, float step) {
     auto& cache = dashboard_lyric_layout_;
     if (!dwrite_) return {amber_lyric_scroll_base(state, viewport, step),
@@ -54,11 +64,11 @@ std::pair<float, float> Renderer::dashboard_lyric_scroll_bounds(const State& sta
     double sweep{};
     const int active = state.lyrics_synced ? active_lyric_index(state.lyrics,
         std::max(0.0, state.playback.elapsed - state.user_lyric_offset), sweep, state.playback.duration) : -1;
-    const float active_sz = state.amber_focus_lyrics ? state.focus_lyric_font_size : state.lyric_font_size;
-    const float scale = std::clamp(active_sz / 30.f, .7f, 2.0f);
+    const float scale = responsive_lyric_scale(state, viewport, state.amber_focus_lyrics);
     const bool full_rebuild = cache.data != state.lyrics.data() || cache.revision != state.lyrics_revision ||
         cache.rows.size() != state.lyrics.size() || cache.width != viewport.w || cache.font != scale ||
-        cache.step != step || cache.immersive != state.amber_focus_lyrics || cache.translated != state.show_lyric_trans;
+        cache.step != step || cache.immersive != state.amber_focus_lyrics ||
+        cache.translated != state.show_lyric_trans || cache.romaji != state.show_lyric_romaji;
 
     auto measure_row = [&](size_t idx, bool is_act) -> DashboardLyricLayout::Row {
         const auto& line = state.lyrics[idx];
@@ -77,7 +87,7 @@ std::pair<float, float> Renderer::dashboard_lyric_scroll_bounds(const State& sta
             ? ((is_act ? 19.f : 16.5f) * scale)
             : (13.0f * scale);
         const float original = height(line.orig, orig_sz, orig_wt);
-        const float romaji = cache.translated && !line.romaji.empty()
+        const float romaji = cache.romaji && !line.romaji.empty()
             ? height(line.romaji, (cache.immersive ? 14.5f : 11.8f) * scale, 400) : 0.f;
         const float translation = cache.translated && !line.trans.empty()
             ? height(line.trans, trans_sz, (cache.immersive && is_act) ? 500u : 400u) : 0.f;
@@ -100,6 +110,7 @@ std::pair<float, float> Renderer::dashboard_lyric_scroll_bounds(const State& sta
         cache.active = active;
         cache.immersive = state.amber_focus_lyrics;
         cache.translated = state.show_lyric_trans;
+        cache.romaji = state.show_lyric_romaji;
         cache.rows.reserve(state.lyrics.size());
         for (size_t i = 0; i < state.lyrics.size(); ++i) {
             auto r = measure_row(i, static_cast<int>(i) == active);
@@ -614,16 +625,17 @@ void Renderer::draw_glass_capsule(Rect r, float radius, float hover, bool presse
         dashboard_surface_.dock_sheen->SetOpacity(1.f);
     }
 
-    // Luminous optical glass rim catching crisp ambient light
+    // Luminous crystal-clear optical glass rim catching crisp ambient light
     const Rect rim_r = r.inset(.5f, .5f);
     if (active) {
-        stroke_rect(rim_r, alpha_c(pal_.light ? pal_.accent : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .45f),
-            (pal_.light ? .34f : .32f) * alpha_scale), cr, 1.f);
+        stroke_rect(rim_r, alpha_c(pal_.light ? pal_.accent : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .42f),
+            (pal_.light ? .40f : .44f) * alpha_scale), cr, 1.f);
     } else if (pal_.light) {
-        stroke_rect(r.inset(1.f, 1.f), rgba(0xff, 0xff, 0xff, (.86f + .10f * hover) * alpha_scale), std::max(0.f, cr - 1.f), .9f);
-        stroke_rect(rim_r, rgba(0x16, 0x1e, 0x30, (.075f + .045f * hover) * alpha_scale), cr, .85f);
+        stroke_rect(r.inset(1.f, 1.f), rgba(0xff, 0xff, 0xff, (.94f + .06f * hover) * alpha_scale), std::max(0.f, cr - 1.f), .95f);
+        stroke_rect(rim_r, rgba(0x16, 0x1e, 0x30, (.085f + .045f * hover) * alpha_scale), cr, .85f);
     } else {
-        stroke_rect(rim_r, rgba(0xff, 0xff, 0xff, (.13f + .10f * hover) * alpha_scale), cr, .9f);
+        stroke_rect(r.inset(1.2f, 1.2f), rgba(0xff, 0xff, 0xff, (.075f + .04f * hover) * alpha_scale), std::max(0.f, cr - 1.2f), .8f);
+        stroke_rect(rim_r, rgba(0xff, 0xff, 0xff, (.24f + .12f * hover) * alpha_scale), cr, .9f);
     }
 }
 
@@ -1466,7 +1478,7 @@ void Renderer::draw_dashboard_covers(const State& state, const ArtworkLookup& ar
 }
 
 void Renderer::apply_smooth_palette(const State& state, const ArtworkLookup& artwork) {
-    // When idle on launch (no playing track), keep the signature default Nora atmosphere cleanly without stealing random album colors.
+    // When idle on launch (no playing track), keep the signature default Shix atmosphere cleanly without stealing random album colors.
     // Once a track is playing/paused, smoothly harmonize the entire canvas & titlebar to the playing album's cover.
     frame_backdrop_key_ = state.playback.album_key;
     frame_backdrop_px_ = nullptr;
@@ -1577,7 +1589,7 @@ void Renderer::draw_dashboard_surface(const State& state, const AmberLayout& lay
     const auto canvas = pal_.bg_canvas;
     const std::wstring& color_key = frame_backdrop_key_;
     const Pixels* playing_px = frame_backdrop_px_;
-    // Signature default Nora startup atmosphere (used on launch before playback or when a track has no cover art):
+    // Signature default Shix startup atmosphere (used on launch before playback or when a track has no cover art):
     // Dark: Airy Twilight Sapphire + Violet Dusk + Warm Sunset Amber horizon
     // Light: Fresh Sunlit Nordic Porcelain (Clean Sky Blue + Pure Iris-Lilac + Warm Apricot Sunlight + Crisp Porcelain)
     std::array<Color, 4> lobes_col = pal_.light
@@ -2221,25 +2233,25 @@ void Renderer::draw_dashboard_surface(const State& state, const AmberLayout& lay
                 ? lerp_oklab(rgba(0xff, 0xff, 0xff), lobes_col[2], .08f)
                 : lerp_oklab(rgba(0xdc, 0xc8, 0xc2), lobes_col[2], .50f);
             const D2D1_GRADIENT_STOP rg_stops[] = {
-                {0.00f, D2D1::ColorF(rg0.r, rg0.g, rg0.b, pal_.light ? .50f : .145f)},
-                {0.48f, D2D1::ColorF(rg1.r, rg1.g, rg1.b, pal_.light ? .36f : .095f)},
-                {1.00f, D2D1::ColorF(rg2.r, rg2.g, rg2.b, pal_.light ? .48f : .145f)}};
+                {0.00f, D2D1::ColorF(rg0.r, rg0.g, rg0.b, pal_.light ? .42f : .125f)},
+                {0.48f, D2D1::ColorF(rg1.r, rg1.g, rg1.b, pal_.light ? .26f : .070f)},
+                {1.00f, D2D1::ColorF(rg2.r, rg2.g, rg2.b, pal_.light ? .38f : .120f)}};
             c.Reset();
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(rg_stops, 3, &c)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {1.f, 1.f}), c.Get(), &surface.right_glass_fill);
 
-            // Softened diagonal Fresnel optical rim (crisp white top-left refraction + refined slate-glass definition in Light Mode)
+            // Crystal-clear diagonal Fresnel optical rim (luminous top-left refraction + delicate edge depth)
             const Color rgr_hi = pal_.light
                 ? rgba(0xff, 0xff, 0xff)
-                : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .18f);
+                : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .14f);
             const Color rgr_mid = pal_.light
                 ? rgba(0x16, 0x1e, 0x30)
-                : lerp_oklab(rgba(0xf2, 0xf6, 0xff), pal_.accent_bright, .22f);
+                : lerp_oklab(rgba(0xf4, 0xf8, 0xff), pal_.accent_bright, .18f);
             const D2D1_GRADIENT_STOP rgr_stops[] = {
-                {0.00f, D2D1::ColorF(rgr_hi.r, rgr_hi.g, rgr_hi.b, pal_.light ? .98f : .34f)},
-                {0.34f, D2D1::ColorF(rgr_mid.r, rgr_mid.g, rgr_mid.b, pal_.light ? .085f : .13f)},
-                {0.72f, D2D1::ColorF(rgr_mid.r, rgr_mid.g, rgr_mid.b, pal_.light ? .075f : .105f)},
-                {1.00f, D2D1::ColorF(rgr_mid.r, rgr_mid.g, rgr_mid.b, pal_.light ? .120f : .18f)}};
+                {0.00f, D2D1::ColorF(rgr_hi.r, rgr_hi.g, rgr_hi.b, pal_.light ? 1.00f : .54f)},
+                {0.32f, D2D1::ColorF(rgr_mid.r, rgr_mid.g, rgr_mid.b, pal_.light ? .095f : .17f)},
+                {0.72f, D2D1::ColorF(rgr_mid.r, rgr_mid.g, rgr_mid.b, pal_.light ? .085f : .13f)},
+                {1.00f, D2D1::ColorF(rgr_mid.r, rgr_mid.g, rgr_mid.b, pal_.light ? .145f : .28f)}};
             c.Reset();
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(rgr_stops, 4, &c)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {1.f, 1.f}), c.Get(), &surface.right_glass_rim);
@@ -2323,89 +2335,89 @@ void Renderer::draw_dashboard_surface(const State& state, const AmberLayout& lay
                 ctx_->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties({}, {}, 1.f, 1.f), c.Get(), &surface.cf_spotlight);
         }
         {
-            // High-Refraction Liquid Ambient Glass Floating Console:
-            // Translucent smoked-crystal glass with airy light scatter & luminous cover refraction
+            // High-Clarity Crystal Liquid Ambient Glass Floating Console:
+            // Translucent optical crystal glass with vibrant cover refraction & luminous specular facets
             const Color c0 = pal_.light
-                ? lerp_oklab(rgba(0xff, 0xff, 0xff), lerp_oklab(lobes_col[0], pal_.accent_bright, .36f), .06f)
-                : lerp_oklab(rgba(0x28, 0x30, 0x44), lerp_oklab(lobes_col[0], pal_.accent_bright, .42f), .24f);
+                ? lerp_oklab(rgba(0xff, 0xff, 0xff), lerp_oklab(lobes_col[0], pal_.accent_bright, .34f), .05f)
+                : lerp_oklab(rgba(0x2e, 0x36, 0x4c), lerp_oklab(lobes_col[0], pal_.accent_bright, .44f), .26f);
             const Color c1 = pal_.light
-                ? lerp_oklab(rgba(0xff, 0xff, 0xff), lobes_col[0], .03f)
-                : lerp_oklab(rgba(0x1e, 0x24, 0x34), lobes_col[0], .18f);
+                ? lerp_oklab(rgba(0xff, 0xff, 0xff), lobes_col[0], .02f)
+                : lerp_oklab(rgba(0x22, 0x28, 0x3a), lobes_col[0], .20f);
             const Color c2 = pal_.light
-                ? lerp_oklab(rgba(0xfd, 0xfe, 0xff), lobes_col[2], .04f)
-                : lerp_oklab(rgba(0x1c, 0x22, 0x30), lobes_col[2], .22f);
+                ? lerp_oklab(rgba(0xfd, 0xfe, 0xff), lobes_col[2], .03f)
+                : lerp_oklab(rgba(0x20, 0x26, 0x38), lobes_col[2], .22f);
             const Color c3 = pal_.light
-                ? lerp_oklab(rgba(0xf9, 0xfa, 0xfd), lerp_oklab(lobes_col[2], pal_.accent, .32f), .07f)
-                : lerp_oklab(rgba(0x22, 0x26, 0x36), lerp_oklab(lobes_col[2], pal_.accent_bright, .40f), .26f);
+                ? lerp_oklab(rgba(0xf9, 0xfa, 0xfd), lerp_oklab(lobes_col[2], pal_.accent, .30f), .06f)
+                : lerp_oklab(rgba(0x28, 0x2e, 0x42), lerp_oklab(lobes_col[2], pal_.accent_bright, .42f), .26f);
             const D2D1_GRADIENT_STOP floor_stops[] = {
-                {0.00f, D2D1::ColorF(c0.r, c0.g, c0.b, pal_.light ? .84f : .34f)},
-                {0.34f, D2D1::ColorF(c1.r, c1.g, c1.b, pal_.light ? .76f : .26f)},
-                {0.70f, D2D1::ColorF(c2.r, c2.g, c2.b, pal_.light ? .78f : .28f)},
-                {1.00f, D2D1::ColorF(c3.r, c3.g, c3.b, pal_.light ? .84f : .36f)}};
+                {0.00f, D2D1::ColorF(c0.r, c0.g, c0.b, pal_.light ? .64f : .24f)},
+                {0.34f, D2D1::ColorF(c1.r, c1.g, c1.b, pal_.light ? .50f : .16f)},
+                {0.70f, D2D1::ColorF(c2.r, c2.g, c2.b, pal_.light ? .54f : .18f)},
+                {1.00f, D2D1::ColorF(c3.r, c3.g, c3.b, pal_.light ? .64f : .26f)}};
             ComPtr<ID2D1GradientStopCollection> collection;
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(floor_stops, 4, &collection)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {1.f, 1.f}), collection.Get(), &surface.dock_floor);
 
-            // Luminous translucent optical crystal button fill
+            // Crystal-clear optical button fill with luminous top sheen
             const Color p_top = pal_.light ? rgba(0xff, 0xff, 0xff) : rgba(0xff, 0xff, 0xff);
             const Color p_bot = pal_.light ? rgba(0xf9, 0xfb, 0xff) : rgba(0xff, 0xff, 0xff);
             const D2D1_GRADIENT_STOP pstops[] = {
-                {0.f, D2D1::ColorF(p_top.r, p_top.g, p_top.b, pal_.light ? .68f : .14f)},
-                {1.f, D2D1::ColorF(p_bot.r, p_bot.g, p_bot.b, pal_.light ? .48f : .06f)}};
+                {0.f, D2D1::ColorF(p_top.r, p_top.g, p_top.b, pal_.light ? .66f : .18f)},
+                {1.f, D2D1::ColorF(p_bot.r, p_bot.g, p_bot.b, pal_.light ? .38f : .05f)}};
             collection.Reset();
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(pstops, 2, &collection)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {0.f, 1.f}), collection.Get(), &surface.glass_pill_fill);
         }
         {
-            // Soft convex Fresnel skylight sweep across upper 42% (sculpted glass curvature)
-            const Color gc = pal_.light ? rgba(0xff, 0xff, 0xff) : lerp_color(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .22f);
+            // Crisp convex crystal Fresnel skylight sweep across upper 40%
+            const Color gc = pal_.light ? rgba(0xff, 0xff, 0xff) : lerp_color(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .18f);
             const D2D1_GRADIENT_STOP gstops[] = {
-                {0.00f, D2D1::ColorF(gc.r, gc.g, gc.b, pal_.light ? .38f : .13f)},
-                {0.16f, D2D1::ColorF(gc.r, gc.g, gc.b, pal_.light ? .12f : .04f)},
-                {0.42f, D2D1::ColorF(gc.r, gc.g, gc.b, pal_.light ? .02f : .008f)},
+                {0.00f, D2D1::ColorF(gc.r, gc.g, gc.b, pal_.light ? .58f : .22f)},
+                {0.16f, D2D1::ColorF(gc.r, gc.g, gc.b, pal_.light ? .20f : .065f)},
+                {0.40f, D2D1::ColorF(gc.r, gc.g, gc.b, pal_.light ? .03f : .012f)},
                 {1.00f, D2D1::ColorF(gc.r, gc.g, gc.b, 0.f)}};
             ComPtr<ID2D1GradientStopCollection> collection;
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(gstops, 4, &collection)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {0.f, 1.f}), collection.Get(), &surface.dock_gloss);
         }
         {
-            const Color spec = pal_.light ? rgba(0xff, 0xff, 0xff) : lerp_color(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .28f);
-            const float a = pal_.light ? .98f : .48f;
+            const Color spec = pal_.light ? rgba(0xff, 0xff, 0xff) : lerp_color(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .22f);
+            const float a = pal_.light ? 1.00f : .72f;
             const D2D1_GRADIENT_STOP sheen_stops[] = {
                 {0.f, D2D1::ColorF(spec.r, spec.g, spec.b, 0.f)},
-                {.14f, D2D1::ColorF(spec.r, spec.g, spec.b, a * .78f)},
+                {.14f, D2D1::ColorF(spec.r, spec.g, spec.b, a * .80f)},
                 {.50f, D2D1::ColorF(spec.r, spec.g, spec.b, a)},
-                {.86f, D2D1::ColorF(spec.r, spec.g, spec.b, a * .78f)},
+                {.86f, D2D1::ColorF(spec.r, spec.g, spec.b, a * .80f)},
                 {1.f, D2D1::ColorF(spec.r, spec.g, spec.b, 0.f)}};
             ComPtr<ID2D1GradientStopCollection> collection;
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(sheen_stops, 5, &collection)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {}), collection.Get(), &surface.dock_sheen);
         }
         {
-            // Feathered horizontal lower-lip optical caustic refraction (fades smoothly to 0 at both ends)
+            // Luminous feathered horizontal lower-lip optical caustic refraction
             const Color ca_l = pal_.light ? pal_.accent : pal_.accent_bright;
-            const Color ca_r = pal_.light ? lerp_color(lobes_col[2], pal_.accent, .50f) : lerp_color(lobes_col[2], pal_.accent_bright, .58f);
-            const float ca_a = pal_.light ? .28f : .34f;
+            const Color ca_r = pal_.light ? lerp_color(lobes_col[2], pal_.accent, .48f) : lerp_color(lobes_col[2], pal_.accent_bright, .56f);
+            const float ca_a = pal_.light ? .38f : .48f;
             const D2D1_GRADIENT_STOP ca_stops[] = {
                 {0.00f, D2D1::ColorF(ca_l.r, ca_l.g, ca_l.b, 0.f)},
-                {0.18f, D2D1::ColorF(ca_l.r, ca_l.g, ca_l.b, ca_a * .76f)},
+                {0.18f, D2D1::ColorF(ca_l.r, ca_l.g, ca_l.b, ca_a * .78f)},
                 {0.50f, D2D1::ColorF(ca_l.r, ca_l.g, ca_l.b, ca_a)},
-                {0.82f, D2D1::ColorF(ca_r.r, ca_r.g, ca_r.b, ca_a * .72f)},
+                {0.82f, D2D1::ColorF(ca_r.r, ca_r.g, ca_r.b, ca_a * .74f)},
                 {1.00f, D2D1::ColorF(ca_r.r, ca_r.g, ca_r.b, 0.f)}};
             ComPtr<ID2D1GradientStopCollection> collection;
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(ca_stops, 5, &collection)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {}), collection.Get(), &surface.dock_caustic);
         }
         {
-            // 4-stop diagonal Fresnel crystal rim (pure white top-left highlight + crisp cool-slate definition in Light Mode)
-            const Color rhi = pal_.light ? rgba(0xff, 0xff, 0xff) : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .24f);
-            const Color rmid = pal_.light ? rgba(0x16, 0x1e, 0x30) : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .18f);
-            const Color rlo = pal_.light ? rgba(0x16, 0x1e, 0x30) : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .28f);
+            // 4-stop diagonal Fresnel crystal rim (brilliant top-left facet + crisp cool-slate definition)
+            const Color rhi = pal_.light ? rgba(0xff, 0xff, 0xff) : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .18f);
+            const Color rmid = pal_.light ? rgba(0x16, 0x1e, 0x30) : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .16f);
+            const Color rlo = pal_.light ? rgba(0x16, 0x1e, 0x30) : lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent_bright, .24f);
             const D2D1_GRADIENT_STOP rstops[] = {
-                {0.00f, D2D1::ColorF(rhi.r, rhi.g, rhi.b, pal_.light ? .98f : .34f)},
-                {0.36f, D2D1::ColorF(rmid.r, rmid.g, rmid.b, pal_.light ? .085f : .12f)},
-                {0.72f, D2D1::ColorF(rmid.r, rmid.g, rmid.b, pal_.light ? .085f : .10f)},
-                {1.00f, D2D1::ColorF(rlo.r, rlo.g, rlo.b, pal_.light ? .135f : .18f)}};
+                {0.00f, D2D1::ColorF(rhi.r, rhi.g, rhi.b, pal_.light ? 1.00f : .56f)},
+                {0.34f, D2D1::ColorF(rmid.r, rmid.g, rmid.b, pal_.light ? .105f : .18f)},
+                {0.72f, D2D1::ColorF(rmid.r, rmid.g, rmid.b, pal_.light ? .095f : .14f)},
+                {1.00f, D2D1::ColorF(rlo.r, rlo.g, rlo.b, pal_.light ? .155f : .30f)}};
             ComPtr<ID2D1GradientStopCollection> collection;
             if (SUCCEEDED(ctx_->CreateGradientStopCollection(rstops, 4, &collection)))
                 ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({}, {1.f, 1.f}), collection.Get(), &surface.dock_rim);
@@ -3003,16 +3015,16 @@ void Renderer::draw_dashboard_surface(const State& state, const AmberLayout& lay
             }
             if (surface.dock_gloss) {
                 surface.dock_gloss->SetStartPoint({0.f, rg.y});
-                surface.dock_gloss->SetEndPoint({0.f, rg.y + rg.h * .28f});
-                surface.dock_gloss->SetOpacity((pal_.light ? .38f : .30f) * right_vis);
+                surface.dock_gloss->SetEndPoint({0.f, rg.y + rg.h * .30f});
+                surface.dock_gloss->SetOpacity((pal_.light ? .62f : .52f) * right_vis);
                 ctx_->FillRoundedRectangle(rg_rr, surface.dock_gloss.Get());
                 surface.dock_gloss->SetOpacity(1.f);
             }
             {
                 const Rect inner_rg = rg.inset(1.3f, 1.3f);
                 stroke_rect(inner_rg,
-                    rgba(0xff, 0xff, 0xff, (pal_.light ? .42f : .075f) * right_vis),
-                    std::max(0.f, rg_r - 1.3f), .85f);
+                    rgba(0xff, 0xff, 0xff, (pal_.light ? .68f : .135f) * right_vis),
+                    std::max(0.f, rg_r - 1.3f), .9f);
             }
             if (surface.right_glass_rim) {
                 surface.right_glass_rim->SetStartPoint({rg.x, rg.y});
@@ -3567,8 +3579,7 @@ void Renderer::draw_amber_dashboard(
         const int active = state.lyrics_synced ? active_lyric_index(state.lyrics,
             std::max(0.0, state.playback.elapsed - state.user_lyric_offset), sweep, state.playback.duration) : -1;
         const float step = layout.lyric_step;
-        const float active_lyric_sz = immersive ? state.focus_lyric_font_size : state.lyric_font_size;
-        const float font_scale = std::clamp(active_lyric_sz / 30.f, .7f, 2.0f);
+        const float font_scale = responsive_lyric_scale(state, viewport, immersive);
         const auto [target, maximum] = dashboard_lyric_scroll_bounds(state, viewport, step);
         const auto& rows = dashboard_lyric_layout_.rows;
         const float visible_center_h = (!immersive && !layout.meter_panel.empty())
@@ -3857,7 +3868,7 @@ void Renderer::draw_amber_dashboard(
                         alpha_c(pal_.light ? pal_.ink_primary : rgba(0xff, 0xfb, 0xf2), (pal_.light ? .08f : .12f) * hover_p), hr, .85f);
                 }
             }
-            const bool has_romaji = state.show_lyric_trans && !line.romaji.empty();
+            const bool has_romaji = state.show_lyric_romaji && !line.romaji.empty();
             const bool translated = state.show_lyric_trans && !line.trans.empty();
             const float trans_gap = immersive ? 6.5f : 3.5f;
             const float romaji_gap = immersive ? 3.f : 2.f;
@@ -3973,6 +3984,57 @@ void Renderer::draw_amber_dashboard(
         if (state.lyrics_synced && state.amber_lyric_browse_until > state.visual_time) {
             const Rect follow{viewport.right() - 36.f, lyric_input.bottom() - 36.f, 32.f, 32.f};
             draw_dashboard_locate_button(follow, Command::lyric_follow, state, hits);
+        }
+        // Non-intrusive floating timing offset pill: appears when offset != 0 or hovering top lyrics bar
+        if (state.lyrics_synced && !state.lyrics.empty()) {
+            Rect offset_pill{};
+            if (immersive && layout.width >= 420.f) {
+                if (!layout.stage_art.empty()) {
+                    offset_pill = {viewport.cx() - 58.f, 22.f, 116.f, 28.f};
+                } else {
+                    offset_pill = {viewport.right() - 120.f, std::max(viewport.y + 4.f, viewport.bottom() - 32.f), 116.f, 28.f};
+                }
+            } else if (!immersive && !layout.lyrics_header.empty() && layout.lyrics_header.w >= 168.f) {
+                offset_pill = {layout.lyrics_header.x + 12.f, std::round(layout.lyrics_header.cy() - 13.f), 112.f, 26.f};
+            }
+            if (!offset_pill.empty()) {
+                const bool has_offset = std::abs(state.user_lyric_offset) >= 0.05;
+                const bool hover_bar = !snapshot_mode_ && (offset_pill.inset(-14.f, -10.f).contains(state.mouse_x, state.mouse_y) ||
+                    (!immersive && layout.lyrics_header.contains(state.mouse_x, state.mouse_y)) ||
+                    state.hover_command == Command::lyric_offset_earlier ||
+                    state.hover_command == Command::lyric_offset_later ||
+                    state.hover_command == Command::lyric_offset_reset);
+                if (has_offset || hover_bar) {
+                    const float pr = offset_pill.h * .5f;
+                    draw_glass_capsule(offset_pill, pr, hover_bar ? .65f : .25f, false, has_offset, hover_bar ? .92f : .72f);
+                    const float btn_w = 28.f;
+                    const Rect minus_r{offset_pill.x, offset_pill.y, btn_w, offset_pill.h};
+                    const Rect mid_r{offset_pill.x + btn_w, offset_pill.y, offset_pill.w - btn_w * 2.f, offset_pill.h};
+                    const Rect plus_r{offset_pill.right() - btn_w, offset_pill.y, btn_w, offset_pill.h};
+                    const bool m_hov = state.hover_command == Command::lyric_offset_earlier;
+                    const bool r_hov = state.hover_command == Command::lyric_offset_reset;
+                    const bool p_hov = state.hover_command == Command::lyric_offset_later;
+                    if (m_hov) fill_rect(minus_r.inset(2.f, 2.f), alpha_c(pal_.ink_primary, pal_.light ? .08f : .12f), pr - 2.f);
+                    if (p_hov) fill_rect(plus_r.inset(2.f, 2.f), alpha_c(pal_.ink_primary, pal_.light ? .08f : .12f), pr - 2.f);
+                    if (r_hov && has_offset) fill_rect(mid_r.inset(1.f, 2.f), alpha_c(pal_.ink_primary, pal_.light ? .06f : .10f), 6.f);
+                    const Color m_ink = m_hov ? pal_.ink_primary : alpha_c(pal_.ink_secondary, .88f);
+                    const Color p_ink = p_hov ? pal_.ink_primary : alpha_c(pal_.ink_secondary, .88f);
+                    draw_line(minus_r.cx() - 4.f, minus_r.cy(), minus_r.cx() + 4.f, minus_r.cy(), m_ink, 1.45f);
+                    draw_line(plus_r.cx() - 4.f, plus_r.cy(), plus_r.cx() + 4.f, plus_r.cy(), p_ink, 1.45f);
+                    draw_line(plus_r.cx(), plus_r.cy() - 4.f, plus_r.cx(), plus_r.cy() + 4.f, p_ink, 1.45f);
+                    wchar_t off_txt[24]{};
+                    if (has_offset) std::swprintf(off_txt, std::size(off_txt), L"%+.1fs", state.user_lyric_offset);
+                    else std::swprintf(off_txt, std::size(off_txt), L"0.0s");
+                    const Color txt_ink = has_offset
+                        ? (pal_.light ? pal_.accent : pal_.accent_bright)
+                        : alpha_c(pal_.ink_secondary, .78f);
+                    draw_text(off_txt, mid_r, 11.5f, txt_ink, has_offset ? 600 : 500,
+                        DWRITE_TEXT_ALIGNMENT_CENTER, true, false);
+                    add_hit(hits, minus_r, Command::lyric_offset_earlier, 0, 74);
+                    add_hit(hits, mid_r, Command::lyric_offset_reset, 0, 74);
+                    add_hit(hits, plus_r, Command::lyric_offset_later, 0, 74);
+                }
+            }
         }
     };
 
@@ -4539,88 +4601,174 @@ void Renderer::draw_amber_dashboard(
         if (layout.lyrics_panel.empty() && !layout.lyrics_show_btn.empty()) right_bound = std::min(right_bound, layout.lyrics_show_btn.x);
         if (right_bound - title_x >= 96.f) {
             const float title_max_w = std::max(40.f, right_bound - title_x - 16.f);
+            const float title_fs = layout.main_panel.w < 380.f ? 17.5f : (layout.main_panel.w < 520.f ? 19.5f : 22.f);
             draw_text(playlist_title, {title_x, layout.main_header.y - 1.f, title_max_w, layout.main_header.h + 2.f},
-                      22.f, pal_.ink_primary, 700);
+                      title_fs, pal_.ink_primary, 700);
         }
     }
 
-    // Airy top-right header controls: individual frosted utility discs ([+] [⇅]) matching the sidebar,
-    // paired with a slim segmented glass switcher ([CoverFlow | Grid | List])
+    // Unified luminous Liquid Glass top-right header controls: cohesive frosted discs ([+] [Sort])
+    // paired with a matching frosted segmented switcher ([CoverFlow | Grid | List])
     auto& page_motion = dashboard_page_motion_;
     const float page_progress = dashboard_page_progress();
     const bool segmented_views = !layout.view_gallery.empty() && !layout.view_overview.empty() && !layout.view_list.empty();
-    auto draw_util_disc = [&](Rect rect, Icon icon, Command cmd, bool active = false, float icon_sz = 16.5f) {
+    auto fill_vgrad_rr = [&](Rect r, float rad, const D2D1_GRADIENT_STOP* stops, UINT32 count) {
+        ComPtr<ID2D1GradientStopCollection> sc;
+        ComPtr<ID2D1LinearGradientBrush> br;
+        if (SUCCEEDED(ctx_->CreateGradientStopCollection(stops, count, &sc)) &&
+            SUCCEEDED(ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({r.x, r.y}, {r.x, r.bottom()}), sc.Get(), &br))) {
+            ctx_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(r.x, r.y, r.right(), r.bottom()), rad, rad), br.Get());
+        } else if (count > 0) {
+            fill_rect(r, {stops[0].color.r, stops[0].color.g, stops[0].color.b, stops[0].color.a}, rad);
+        }
+    };
+    auto stroke_vgrad_rr = [&](Rect r, float rad, float width, const D2D1_GRADIENT_STOP* stops, UINT32 count) {
+        ComPtr<ID2D1GradientStopCollection> sc;
+        ComPtr<ID2D1LinearGradientBrush> br;
+        if (SUCCEEDED(ctx_->CreateGradientStopCollection(stops, count, &sc)) &&
+            SUCCEEDED(ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({r.x, r.y}, {r.x, r.bottom()}), sc.Get(), &br))) {
+            ctx_->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(r.x, r.y, r.right(), r.bottom()), rad, rad), br.Get(), width);
+        }
+    };
+    auto draw_header_glass_shell = [&](Rect box, float rad, float hv, bool prs, bool accent_active) {
+        draw_soft_shadow(box, rad, 12.f, 2.5f, pal_.light ? (.048f + .025f * hv) : (.18f + .06f * hv));
+        draw_frosted_backdrop(box, rad, pal_.light ? 18.f : 20.f, pal_.light ? 1.32f : 1.44f, pal_.light ? 0.024f : 0.020f);
+        const auto box_rr = D2D1::RoundedRect(D2D1::RectF(box.x, box.y, box.right(), box.bottom()), rad, rad);
+        if (pal_.light) {
+            const float a_boost = prs ? .14f : (.10f * hv);
+            if (accent_active) {
+                const Color tint = lerp_oklab(rgba(0xff, 0xff, 0xff), pal_.accent, .11f);
+                fill_rect(box, alpha_c(tint, .64f + .12f * hv), rad);
+            } else {
+                const D2D1_GRADIENT_STOP gf[] = {
+                    {0.00f, D2D1::ColorF(1.f, 1.f, 1.f, std::min(1.f, .58f + a_boost))},
+                    {0.50f, D2D1::ColorF(0xfb / 255.f, 0xfc / 255.f, 0xff / 255.f, std::min(1.f, .36f + a_boost))},
+                    {1.00f, D2D1::ColorF(0xf3 / 255.f, 0xf5 / 255.f, 0xfa / 255.f, std::min(1.f, .44f + a_boost))}};
+                fill_vgrad_rr(box, rad, gf, 3);
+            }
+            if (dashboard_surface_.dock_gloss) {
+                dashboard_surface_.dock_gloss->SetStartPoint({0.f, box.y});
+                dashboard_surface_.dock_gloss->SetEndPoint({0.f, box.bottom()});
+                dashboard_surface_.dock_gloss->SetOpacity(.58f);
+                ctx_->FillRoundedRectangle(box_rr, dashboard_surface_.dock_gloss.Get());
+                dashboard_surface_.dock_gloss->SetOpacity(1.f);
+            }
+            stroke_rect(box.inset(1.1f, 1.1f), rgba(0xff, 0xff, 0xff, .88f), std::max(0.f, rad - 1.1f), .85f);
+            stroke_rect(box.inset(.5f, .5f), accent_active
+                ? alpha_c(pal_.accent, .36f + .12f * hv)
+                : rgba(0x16, 0x1e, 0x30, .085f + .045f * hv), std::max(0.f, rad - .5f), .8f);
+        } else {
+            const float a_boost = prs ? .06f : (.05f * hv);
+            if (accent_active) {
+                const Color tint = lerp_oklab(pal_.surface_base, pal_.accent_bright, .22f);
+                fill_rect(box, alpha_c(tint, .26f + .10f * hv), rad);
+            } else {
+                const D2D1_GRADIENT_STOP gf[] = {
+                    {0.00f, D2D1::ColorF(1.f, 1.f, 1.f, .105f + a_boost)},
+                    {0.48f, D2D1::ColorF(1.f, 1.f, 1.f, .042f + a_boost * .5f)},
+                    {1.00f, D2D1::ColorF(1.f, 1.f, 1.f, .028f + a_boost * .4f)}};
+                fill_vgrad_rr(box, rad, gf, 3);
+            }
+            if (dashboard_surface_.dock_gloss) {
+                dashboard_surface_.dock_gloss->SetStartPoint({0.f, box.y});
+                dashboard_surface_.dock_gloss->SetEndPoint({0.f, box.bottom()});
+                dashboard_surface_.dock_gloss->SetOpacity(.42f + .16f * hv);
+                ctx_->FillRoundedRectangle(box_rr, dashboard_surface_.dock_gloss.Get());
+                dashboard_surface_.dock_gloss->SetOpacity(1.f);
+            }
+            if (dashboard_surface_.dock_sheen && box.w > rad * 2.f + 8.f) {
+                const float sx0 = box.x + rad * .70f;
+                const float sx1 = box.right() - rad * .70f;
+                dashboard_surface_.dock_sheen->SetStartPoint({sx0, box.y + .7f});
+                dashboard_surface_.dock_sheen->SetEndPoint({sx1, box.y + .7f});
+                dashboard_surface_.dock_sheen->SetOpacity(.46f + .18f * hv);
+                ctx_->FillRectangle(D2D1::RectF(sx0, box.y + .5f, sx1, box.y + 1.3f), dashboard_surface_.dock_sheen.Get());
+                dashboard_surface_.dock_sheen->SetOpacity(1.f);
+            }
+            const D2D1_GRADIENT_STOP rim[] = {
+                {0.00f, accent_active
+                    ? D2D1::ColorF(pal_.accent_bright.r, pal_.accent_bright.g, pal_.accent_bright.b, .48f + .12f * hv)
+                    : D2D1::ColorF(1.f, 1.f, 1.f, .26f + .12f * hv)},
+                {0.46f, D2D1::ColorF(1.f, 1.f, 1.f, .10f + .05f * hv)},
+                {1.00f, D2D1::ColorF(1.f, 1.f, 1.f, .09f + .04f * hv)}};
+            stroke_vgrad_rr(box.inset(.5f, .5f), std::max(0.f, rad - .5f), .85f, rim, 3);
+        }
+    };
+    auto draw_util_disc = [&](Rect rect, Icon icon, Command cmd, bool active = false, float icon_sz = 18.f) {
         if (rect.empty()) return;
         const bool hov = state.hover_command == cmd;
         const bool prs = state.press_command == cmd;
         const float hv = hover_progress(cmd, 0, hov);
-        const Rect disc = rect.inset(prs ? .6f : (-0.25f * hv), prs ? .6f : (-0.25f * hv));
+        const Rect disc = rect.inset(prs ? .6f : (-0.2f * hv), prs ? .6f : (-0.2f * hv));
         const float r = disc.h * .5f;
-        draw_glass_capsule(disc, r, hv, prs, active,
-            active ? (.78f + .22f * hv) : (prs ? .92f : (.44f + .54f * hv)));
+        draw_header_glass_shell(disc, r, hv, prs, active);
         const Color fg = active
             ? (pal_.light ? pal_.accent : pal_.accent_bright)
-            : lerp_color(pal_.ink_secondary, pal_.ink_primary, .54f + .46f * hv);
-        draw_icon(icon, {disc.cx() - icon_sz * .5f, disc.cy() - icon_sz * .5f, icon_sz, icon_sz}, fg, 1.5f);
+            : lerp_color(pal_.ink_secondary, pal_.ink_primary, .62f + .38f * hv);
+        draw_icon(icon, {std::round(disc.cx() - icon_sz * .5f), std::round(disc.cy() - icon_sz * .5f), icon_sz, icon_sz}, fg, 1.45f);
         add_hit(hits, rect, cmd, 0, 74);
     };
-    draw_util_disc(layout.wall_import_btn, Icon::plus, Command::browse_add_files, false, 18.f);
-    draw_util_disc(layout.wall_sort_btn, Icon::sort, Command::album_sort_menu, state.active_sort_mode >= 0, 18.f);
+    draw_util_disc(layout.wall_import_btn, Icon::plus, Command::browse_add_files, false, 17.f);
+    draw_util_disc(layout.wall_sort_btn, Icon::sort, Command::album_sort_menu, state.active_sort_mode >= 0, 17.f);
 
     if (segmented_views && !layout.view_tabs.empty()) {
-        // Sleek recessed translucent segmented well (macOS/Studio aesthetic) with monochrome tactile floating active pill
         const Rect tray = layout.view_tabs;
         const float tr = tray.h * .5f;
+        draw_header_glass_shell(tray, tr, 0.f, false, false);
         if (pal_.light) {
-            fill_rect(tray, rgba(0x16, 0x1a, 0x26, .052f), tr);
-            stroke_rect(tray.inset(.5f, .5f), rgba(0x16, 0x1a, 0x26, .055f), tr, .8f);
-        } else {
-            fill_rect(tray, rgba(0xff, 0xff, 0xff, .062f), tr);
-            stroke_rect(tray.inset(.5f, .5f), rgba(0xff, 0xff, 0xff, .095f), tr, .8f);
+            fill_rect(tray.inset(1.f, 1.f), rgba(0x16, 0x1e, 0x30, .042f), std::max(0.f, tr - 1.f));
         }
         auto draw_seg = [&](Rect rect, Icon icon, Command cmd, bool active) {
             if (rect.empty()) return;
             const bool hov = state.hover_command == cmd;
             const bool prs = state.press_command == cmd;
             const float hv = hover_progress(cmd, 0, hov);
-            const Rect pill = rect.inset(prs ? .75f : 0.f, prs ? .75f : 0.f);
+            const Rect pill = rect.inset(prs ? .6f : 0.f, prs ? .6f : 0.f);
             const float pr = pill.h * .5f;
             if (active) {
                 if (pal_.light) {
-                    draw_soft_shadow(pill, pr, 7.f, 1.5f, .10f);
-                    fill_rect(pill, rgba(0xff, 0xff, 0xff, .98f), pr);
-                    stroke_rect(pill.inset(.5f, .5f), rgba(0x16, 0x1a, 0x26, .045f), pr, .75f);
+                    draw_soft_shadow(pill, pr, 5.f, 1.5f, .095f);
+                    const D2D1_GRADIENT_STOP cap_fill[] = {
+                        {0.00f, D2D1::ColorF(1.f, 1.f, 1.f, .98f)},
+                        {1.00f, D2D1::ColorF(0xf6 / 255.f, 0xf7 / 255.f, 0xfb / 255.f, .92f)}};
+                    fill_vgrad_rr(pill, pr, cap_fill, 2);
+                    stroke_rect(pill.inset(.5f, .5f), rgba(0x16, 0x1e, 0x30, .07f), std::max(0.f, pr - .5f), .8f);
                 } else {
-                    draw_soft_shadow(pill, pr, 8.f, 1.5f, .22f);
-                    const Color g_top = rgba(0xff, 0xff, 0xff, .18f + .04f * hv);
-                    const Color g_bot = rgba(0xff, 0xff, 0xff, .11f + .03f * hv);
-                    const D2D1_GRADIENT_STOP stops[] = {
-                        {0.f, D2D1::ColorF(g_top.r, g_top.g, g_top.b, g_top.a)},
-                        {1.f, D2D1::ColorF(g_bot.r, g_bot.g, g_bot.b, g_bot.a)}};
-                    ComPtr<ID2D1GradientStopCollection> sc;
-                    ComPtr<ID2D1LinearGradientBrush> br;
-                    if (SUCCEEDED(ctx_->CreateGradientStopCollection(stops, 2, &sc)) &&
-                        SUCCEEDED(ctx_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({pill.x, pill.y}, {pill.x, pill.bottom()}), sc.Get(), &br))) {
-                        ctx_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(pill.x, pill.y, pill.right(), pill.bottom()), pr, pr), br.Get());
-                    } else {
-                        fill_rect(pill, g_top, pr);
+                    draw_soft_shadow(pill, pr, 4.5f, 1.2f, .22f);
+                    const D2D1_GRADIENT_STOP cap_fill[] = {
+                        {0.00f, D2D1::ColorF(1.f, 1.f, 1.f, .24f + .05f * hv)},
+                        {0.48f, D2D1::ColorF(1.f, 1.f, 1.f, .14f + .04f * hv)},
+                        {1.00f, D2D1::ColorF(1.f, 1.f, 1.f, .09f + .03f * hv)}};
+                    fill_vgrad_rr(pill, pr, cap_fill, 3);
+                    if (dashboard_surface_.dock_sheen && pill.w > pr * 2.f + 4.f) {
+                        const float sx0 = pill.x + pr * .62f;
+                        const float sx1 = pill.right() - pr * .62f;
+                        dashboard_surface_.dock_sheen->SetStartPoint({sx0, pill.y + .7f});
+                        dashboard_surface_.dock_sheen->SetEndPoint({sx1, pill.y + .7f});
+                        dashboard_surface_.dock_sheen->SetOpacity(.48f + .14f * hv);
+                        ctx_->FillRectangle(D2D1::RectF(sx0, pill.y + .5f, sx1, pill.y + 1.25f), dashboard_surface_.dock_sheen.Get());
+                        dashboard_surface_.dock_sheen->SetOpacity(1.f);
                     }
-                    stroke_rect(pill.inset(.5f, .5f), rgba(0xff, 0xff, 0xff, .22f + .05f * hv), pr, .75f);
+                    const D2D1_GRADIENT_STOP cap_rim[] = {
+                        {0.00f, D2D1::ColorF(1.f, 1.f, 1.f, .44f + .10f * hv)},
+                        {0.46f, D2D1::ColorF(1.f, 1.f, 1.f, .16f + .05f * hv)},
+                        {1.00f, D2D1::ColorF(1.f, 1.f, 1.f, .09f + .03f * hv)}};
+                    stroke_vgrad_rr(pill.inset(.5f, .5f), std::max(0.f, pr - .5f), .85f, cap_rim, 3);
                 }
             } else if (prs || hv > .01f) {
                 fill_rect(pill, pal_.light
-                    ? rgba(0xff, 0xff, 0xff, .42f * (prs ? 1.f : hv))
+                    ? rgba(0x16, 0x1e, 0x30, .05f * (prs ? 1.f : hv))
                     : rgba(0xff, 0xff, 0xff, .075f * (prs ? 1.f : hv)), pr);
             }
             const Color fg = active
                 ? pal_.ink_primary
-                : alpha_c(lerp_color(pal_.ink_secondary, pal_.ink_primary, .40f * hv), .72f + .28f * hv);
+                : alpha_c(pal_.ink_primary, (pal_.light ? .54f : .58f) + (pal_.light ? .38f : .36f) * hv);
             const Color duotone = active
-                ? alpha_c(pal_.ink_primary, pal_.light ? .10f : .14f)
+                ? alpha_c(pal_.ink_primary, pal_.light ? .12f : .16f)
                 : Color{0.f, 0.f, 0.f, 0.f};
-            const float icon_sz = 18.f;
+            const float icon_sz = (icon == Icon::list) ? 17.f : 18.f;
             draw_icon(icon, {std::round(pill.cx() - icon_sz * .5f), std::round(pill.cy() - icon_sz * .5f), icon_sz, icon_sz},
-                fg, 1.5f, duotone);
+                fg, 1.45f, duotone);
             add_hit(hits, rect, cmd, 0, 74);
         };
         draw_seg(layout.view_gallery, Icon::coverflow, Command::amber_gallery, state.album_mode == AlbumMode::coverflow);
@@ -4629,7 +4777,7 @@ void Renderer::draw_amber_dashboard(
     } else {
         if (!layout.view_gallery.empty()) draw_util_disc(layout.view_gallery, Icon::coverflow, Command::amber_gallery, false, 18.f);
         if (!layout.view_overview.empty()) draw_util_disc(layout.view_overview, Icon::grid, Command::amber_overview, false, 18.f);
-        if (!layout.view_list.empty()) draw_util_disc(layout.view_list, Icon::list, Command::amber_list, false, 18.f);
+        if (!layout.view_list.empty()) draw_util_disc(layout.view_list, Icon::list, Command::amber_list, false, 17.f);
     }
     if (!library_overlay && layout.lyrics_panel.empty() && !layout.lyrics_show_btn.empty() && !layout.view_tabs.empty()) {
         const float sep_x = std::round((layout.view_tabs.right() + layout.lyrics_show_btn.x) * .5f);
@@ -5132,38 +5280,129 @@ void Renderer::draw_amber_dashboard(
             : layout.track_rows.right();
         const float list_pad = list_sheet ? 8.f : 0.f;
         const float list_right_pad = list_sheet ? 14.f : 6.f;
-        const float list_title_x = layout.track_rows.x + (list_sheet ? 54.f : 36.f);
-        const uint8_t cols_mask = state.list_columns;
-        const bool show_year = (cols_mask & kListColYear) != 0 && layout.track_rows.w >= 440.f;
-        const bool show_dur  = (cols_mask & kListColDuration) != 0 && layout.track_rows.w >= 200.f;
-        const bool show_fav  = (cols_mask & kListColFavorite) != 0 && layout.track_rows.w >= 280.f;
-        const bool show_spec = (cols_mask & kListColFormat) != 0 && layout.track_rows.w >= 560.f;
-        const bool show_alb  = (cols_mask & kListColAlbum) != 0 && layout.track_rows.w >= 500.f;
-        constexpr float year_w = 46.f;
-        constexpr float dur_w  = 50.f;
-        constexpr float fav_w  = 28.f;
-        constexpr float spec_w = 56.f;
-        const float alb_w = show_alb ? std::clamp(layout.track_rows.w * .23f, 124.f, 228.f) : 0.f;
+        const uint16_t cols_mask = state.list_columns;
+        const bool show_cover = (cols_mask & kListColCover) != 0 && layout.track_rows.w >= 320.f && list_row_h >= 32.f;
+        const float list_cover_sz = std::min(30.f, std::max(24.f, list_row_h - 10.f));
+        const float list_cover_x = layout.track_rows.x + (list_sheet ? 52.f : 36.f);
+        const float list_title_x = show_cover
+            ? (list_cover_x + list_cover_sz + 10.f)
+            : (layout.track_rows.x + (list_sheet ? 54.f : 36.f));
+        const bool want_year   = (cols_mask & kListColYear) != 0 && layout.track_rows.w >= 440.f;
+        const bool want_dur    = (cols_mask & kListColDuration) != 0 && layout.track_rows.w >= 200.f;
+        const bool want_fav    = (cols_mask & kListColFavorite) != 0 && layout.track_rows.w >= 280.f;
+        const bool want_size   = (cols_mask & kListColFileSize) != 0 && layout.track_rows.w >= 540.f;
+        const bool want_br     = (cols_mask & kListColBitrate) != 0 && layout.track_rows.w >= 560.f;
+        const bool want_sspec  = (cols_mask & kListColSampleSpec) != 0 && layout.track_rows.w >= 560.f;
+        const bool want_spec   = (cols_mask & kListColFormat) != 0 && layout.track_rows.w >= 560.f;
+        const bool want_trkno  = (cols_mask & kListColTrackNo) != 0 && layout.track_rows.w >= 520.f;
+        const bool want_comp   = (cols_mask & kListColComposer) != 0 && layout.track_rows.w >= 620.f;
+        const bool want_genre  = (cols_mask & kListColGenre) != 0 && layout.track_rows.w >= 560.f;
+        const bool want_alb    = (cols_mask & kListColAlbum) != 0 && layout.track_rows.w >= 500.f;
+        const bool want_artist = (cols_mask & kListColArtist) != 0 && layout.track_rows.w >= 520.f;
+        constexpr float year_w  = 46.f;
+        constexpr float dur_w   = 50.f;
+        constexpr float fav_w   = 28.f;
+        constexpr float size_w  = 62.f;
+        constexpr float br_w    = 74.f;
+        constexpr float sspec_w = 62.f;
+        constexpr float spec_w  = 56.f;
+        constexpr float trkno_w = 48.f;
+        const int extra_text_cols = (want_artist ? 1 : 0) + (want_genre ? 1 : 0) + (want_comp ? 1 : 0);
+        const float text_scale = extra_text_cols >= 2 ? .78f : (extra_text_cols == 1 ? .88f : 1.f);
+        const float alb_w    = want_alb    ? std::clamp(layout.track_rows.w * (.23f * text_scale), 108.f, 280.f) : 0.f;
+        const float artist_w = want_artist ? std::clamp(layout.track_rows.w * (.17f * text_scale), 96.f, 224.f) : 0.f;
+        const float genre_w  = want_genre  ? std::clamp(layout.track_rows.w * (.11f * text_scale), 76.f, 148.f) : 0.f;
+        const float comp_w   = want_comp   ? std::clamp(layout.track_rows.w * (.14f * text_scale), 88.f, 196.f) : 0.f;
         const float breath = list_sheet ? std::clamp((layout.track_rows.w - 500.f) / 360.f, 0.f, 1.f) : 0.f;
-        const float col_gap = std::round(14.f + 14.f * breath);
-        const float tight_gap = std::round(12.f + 12.f * breath);
-        // Right-to-left dynamic packing: [Title] [Album] [Format] [Favorite] [Duration] [Year (far right)]
-        float col_year_x = 0.f, col_dur_x = 0.f, col_fav_x = 0.f, col_spec_x = 0.f, col_alb_x = 0.f;
-        float pack_r = list_vis_right - list_right_pad;
-        bool has_prev_col = false;
-        auto pack_col = [&](bool enabled, float w, float gap, float& out_x) {
-            if (!enabled) return;
-            if (has_prev_col) pack_r -= gap;
-            pack_r -= w;
-            out_x = pack_r;
-            has_prev_col = true;
+        const float col_gap = std::round((extra_text_cols > 0 ? 12.f : 14.f) + (extra_text_cols > 0 ? 8.f : 14.f) * breath);
+        const float tight_gap = std::round((extra_text_cols > 0 ? 10.f : 12.f) + (extra_text_cols > 0 ? 8.f : 12.f) * breath);
+        // Right-to-left dynamic packing:
+        // [Title] [Artist] [Album] [Genre] [Composer] [Track] [Format] [Spec] [Bitrate] [Size] [Favorite] [Duration] [Year]
+        struct ListColLayout {
+            bool year = false, dur = false, fav = false, size = false, br = false, sspec = false;
+            bool spec = false, trkno = false, comp = false, genre = false, alb = false, artist = false;
+            float year_x = 0.f, dur_x = 0.f, fav_x = 0.f, size_x = 0.f, br_x = 0.f, sspec_x = 0.f;
+            float spec_x = 0.f, trkno_x = 0.f, comp_x = 0.f, genre_x = 0.f, alb_x = 0.f, artist_x = 0.f;
+            float first_right = 0.f;
+            bool any = false;
         };
-        pack_col(show_year, year_w, col_gap,   col_year_x);
-        pack_col(show_dur,  dur_w,  col_gap,   col_dur_x);
-        pack_col(show_fav,  fav_w,  tight_gap, col_fav_x);
-        pack_col(show_spec, spec_w, tight_gap, col_spec_x);
-        pack_col(show_alb,  alb_w,  col_gap,   col_alb_x);
-        const float list_first_right = has_prev_col ? pack_r : (list_vis_right - list_right_pad);
+        auto pack_list_cols = [&](float right_edge, float base_min_title) -> ListColLayout {
+            ListColLayout c{};
+            float rp = right_edge - list_right_pad;
+            bool hp = false;
+            auto try_pack = [&](bool want, float w, float gap, float min_title, bool& out_on, float& out_x) {
+                if (!want) return;
+                const float cand = rp - (hp ? gap : 0.f) - w;
+                if (cand - list_title_x < min_title) return;
+                rp = cand;
+                out_on = true;
+                out_x = cand;
+                hp = true;
+            };
+            try_pack(want_year,   year_w,  col_gap,   std::min(base_min_title, 90.f),  c.year,   c.year_x);
+            try_pack(want_dur,    dur_w,   col_gap,   std::min(base_min_title, 80.f),  c.dur,    c.dur_x);
+            try_pack(want_fav,    fav_w,   tight_gap, std::min(base_min_title, 80.f),  c.fav,    c.fav_x);
+            try_pack(want_size,   size_w,  tight_gap, base_min_title,                  c.size,   c.size_x);
+            try_pack(want_br,     br_w,    tight_gap, base_min_title,                  c.br,     c.br_x);
+            try_pack(want_sspec,  sspec_w, tight_gap, base_min_title,                  c.sspec,  c.sspec_x);
+            try_pack(want_spec,   spec_w,  tight_gap, std::max(base_min_title, 130.f), c.spec,   c.spec_x);
+            try_pack(want_trkno,  trkno_w, tight_gap, base_min_title,                  c.trkno,  c.trkno_x);
+            try_pack(want_comp,   comp_w,  col_gap,   std::max(base_min_title, 140.f), c.comp,   c.comp_x);
+            try_pack(want_genre,  genre_w, col_gap,   std::max(base_min_title, 140.f), c.genre,  c.genre_x);
+            try_pack(want_alb,    alb_w,   col_gap,   std::max(base_min_title, 120.f), c.alb,    c.alb_x);
+            try_pack(want_artist, artist_w,col_gap,   std::max(base_min_title, 136.f), c.artist, c.artist_x);
+            c.any = hp;
+            c.first_right = hp ? rp : (right_edge - list_right_pad);
+            return c;
+        };
+        const ListColLayout base_cols = pack_list_cols(list_vis_right, 148.f);
+        const float list_first_right = base_cols.first_right;
+        auto short_sample_spec_label = [](const Track& track, const std::wstring& fallback_spec) -> std::wstring {
+            std::wstring up = track.codec;
+            for (auto& ch : up) ch = static_cast<wchar_t>(std::towupper(ch));
+            if (track.rate > 0) {
+                const bool is_dsd = up.find(L"DSD") != std::wstring::npos || up.find(L"DST") != std::wstring::npos ||
+                    (track.bits == 1 && track.rate >= 2822400u);
+                if (is_dsd) {
+                    const unsigned mult = std::max(1u, static_cast<unsigned>(std::lround(static_cast<double>(track.rate) / 44100.0)));
+                    return L"DSD" + std::to_wstring(mult);
+                }
+                wchar_t rate_buf[24]{};
+                if (track.rate % 1000u == 0) {
+                    std::swprintf(rate_buf, std::size(rate_buf), L"%u", track.rate / 1000u);
+                } else {
+                    std::swprintf(rate_buf, std::size(rate_buf), L"%.1f", static_cast<double>(track.rate) / 1000.0);
+                }
+                if (track.bits > 0) return std::to_wstring(track.bits) + L"/" + rate_buf;
+                return std::wstring(rate_buf) + L"k";
+            }
+            const std::wstring& raw = !track.spec.empty() ? track.spec : fallback_spec;
+            const size_t sp = raw.find(L' ');
+            if (sp != std::wstring::npos && sp + 1 < raw.size()) return raw.substr(sp + 1);
+            return {};
+        };
+        auto short_file_size_label = [](uint64_t bytes) -> std::wstring {
+            if (bytes == 0) return {};
+            wchar_t buf[32]{};
+            constexpr double kKB = 1024.0;
+            constexpr double kMB = 1024.0 * 1024.0;
+            constexpr double kGB = 1024.0 * 1024.0 * 1024.0;
+            if (bytes >= static_cast<uint64_t>(kGB)) {
+                std::swprintf(buf, std::size(buf), L"%.2f GB", static_cast<double>(bytes) / kGB);
+            } else if (bytes >= static_cast<uint64_t>(kMB)) {
+                const double mb = static_cast<double>(bytes) / kMB;
+                std::swprintf(buf, std::size(buf), mb >= 100.0 ? L"%.0f MB" : L"%.1f MB", mb);
+            } else {
+                std::swprintf(buf, std::size(buf), L"%.0f KB", std::max(1.0, static_cast<double>(bytes) / kKB));
+            }
+            return buf;
+        };
+        auto short_track_no_label = [](const Track& track, bool multi_disc) -> std::wstring {
+            if (track.number == 0) return {};
+            const std::wstring tn = track.number < 10 ? (L"0" + std::to_wstring(track.number)) : std::to_wstring(track.number);
+            if (multi_disc || track.disc > 1) return std::to_wstring(std::max(1u, track.disc)) + L"-" + tn;
+            return tn;
+        };
         auto short_year_label = [](const std::wstring& primary, const std::wstring& fallback) -> std::wstring {
             const std::wstring& raw = !primary.empty() ? primary : fallback;
             if (raw.empty()) return {};
@@ -5212,13 +5451,58 @@ void Renderer::draw_amber_dashboard(
             const unsigned hdr_wt = pal_.light ? 500u : 600u;
             draw_text(L"#", {layout.track_rows.x + (list_sheet ? 14.f : 5.f), hdr.y, 28.f, hdr.h},
                 12.f, hdr_ink, hdr_wt, DWRITE_TEXT_ALIGNMENT_CENTER, true, false);
+            auto draw_hdr_col = [&](const wchar_t* label, Rect cell, size_t sort_id, DWRITE_TEXT_ALIGNMENT align) {
+                if (cell.w <= 8.f) return;
+                const bool is_sorted = state.active_sort_mode == static_cast<int>(sort_id);
+                const bool hov = state.hover_command == Command::list_header_sort && state.hover_index == sort_id;
+                const float hv = hover_progress(Command::list_header_sort, sort_id, hov);
+                const Rect hit_r{cell.x - 4.f, hdr.y + 3.f, cell.w + 8.f, std::max(16.f, hdr.h - 6.f)};
+                if (hv > .02f) {
+                    fill_rect(hit_r, alpha_c(pal_.ink_primary, (pal_.light ? .045f : .055f) * hv), 6.f);
+                }
+                const Color col = is_sorted
+                    ? (pal_.light ? pal_.accent : pal_.accent_bright)
+                    : lerp_color(hdr_ink, pal_.ink_primary, .62f * hv);
+                const unsigned wt = is_sorted ? 600u : hdr_wt;
+                const float text_w = measure_text_width(label, 12.f, wt);
+                const float arrow_gap = 4.f;
+                const float arrow_w = is_sorted ? 7.f : 0.f;
+                float arrow_x = cell.x;
+                Rect text_r = cell;
+                DWRITE_TEXT_ALIGNMENT draw_align = align;
+                if (align == DWRITE_TEXT_ALIGNMENT_LEADING) {
+                    if (is_sorted) text_r.w = std::max(12.f, cell.w - arrow_w - arrow_gap);
+                    arrow_x = std::min(cell.right() - arrow_w, cell.x + text_w + arrow_gap);
+                } else if (align == DWRITE_TEXT_ALIGNMENT_TRAILING) {
+                    if (is_sorted) text_r.w = std::max(12.f, cell.w - arrow_w - arrow_gap);
+                    arrow_x = cell.right() - arrow_w;
+                } else {
+                    const float total_w = std::min(cell.w, text_w + (is_sorted ? (arrow_gap + arrow_w) : 0.f));
+                    const float start_x = cell.x + (cell.w - total_w) * .5f;
+                    text_r = {start_x, cell.y, std::max(12.f, total_w - (is_sorted ? (arrow_gap + arrow_w) : 0.f)), cell.h};
+                    arrow_x = text_r.right() + arrow_gap;
+                    draw_align = DWRITE_TEXT_ALIGNMENT_LEADING;
+                }
+                draw_text(label, text_r, 12.f, col, wt, draw_align, false, false);
+                if (is_sorted) {
+                    const float cx = arrow_x + arrow_w * .5f;
+                    const float cy = cell.cy() + .5f;
+                    const float dy = state.active_sort_desc ? 1.8f : -1.8f;
+                    draw_line(cx - 2.6f, cy - dy, cx, cy + dy, col, 1.35f);
+                    draw_line(cx, cy + dy, cx + 2.6f, cy - dy, col, 1.35f);
+                }
+                add_hit(hits, hit_r, Command::list_header_sort, sort_id, 34);
+            };
             const float title_hdr_lim = list_first_right - 12.f;
             const wchar_t* title_col = ui_text(ui_en, L"曲目", L"Title");
-            const float title_word_w = measure_text_width(title_col, 12.f, hdr_wt) + 6.f;
-            draw_text(title_col, {list_title_x, hdr.y, std::max(32.f, title_hdr_lim - list_title_x), hdr.h},
-                12.f, hdr_ink, hdr_wt);
+            const bool title_sorted = state.active_sort_mode == 0;
+            const float title_word_w = measure_text_width(title_col, 12.f, title_sorted ? 600u : hdr_wt) + (title_sorted ? 16.f : 6.f);
+            const float title_hit_w = list_batch
+                ? std::min(std::max(32.f, title_hdr_lim - list_title_x), title_word_w + 8.f)
+                : std::max(32.f, title_hdr_lim - list_title_x);
+            draw_hdr_col(title_col, {list_title_x, hdr.y, title_hit_w, hdr.h}, 0, DWRITE_TEXT_ALIGNMENT_LEADING);
             if (list_batch) {
-                const float pill_x = list_title_x + title_word_w + 8.f;
+                const float pill_x = list_title_x + title_word_w + 10.f;
                 if (pill_x + 52.f < title_hdr_lim) {
                     const float bw = std::clamp(measure_text_width(list_batch_lbl, 11.f, 600) + 16.f, 52.f, title_hdr_lim - pill_x);
                     const Rect bpill{pill_x, hdr.cy() - 9.5f, bw, 19.f};
@@ -5228,21 +5512,51 @@ void Renderer::draw_amber_dashboard(
                         DWRITE_TEXT_ALIGNMENT_CENTER, false, false);
                 }
             }
-            if (show_alb) {
-                draw_text(ui_text(ui_en, L"专辑", L"Album"), {col_alb_x, hdr.y, alb_w - 8.f, hdr.h},
-                    12.f, hdr_ink, hdr_wt);
+            if (base_cols.artist) {
+                draw_hdr_col(ui_text(ui_en, L"艺术家", L"Artist"), {base_cols.artist_x, hdr.y, artist_w - 8.f, hdr.h}, 1, DWRITE_TEXT_ALIGNMENT_LEADING);
             }
-            if (show_spec) {
-                draw_text(ui_text(ui_en, L"格式", L"Format"), {col_spec_x, hdr.y, spec_w, hdr.h},
-                    12.f, hdr_ink, hdr_wt, DWRITE_TEXT_ALIGNMENT_CENTER, false, false);
+            if (base_cols.alb) {
+                draw_hdr_col(ui_text(ui_en, L"专辑", L"Album"), {base_cols.alb_x, hdr.y, alb_w - 8.f, hdr.h}, 2, DWRITE_TEXT_ALIGNMENT_LEADING);
             }
-            if (show_dur) {
-                draw_text(ui_text(ui_en, L"时长", L"Time"), {col_dur_x, hdr.y, dur_w, hdr.h},
-                    12.f, hdr_ink, hdr_wt, DWRITE_TEXT_ALIGNMENT_TRAILING, false, false);
+            if (base_cols.genre) {
+                draw_hdr_col(ui_text(ui_en, L"流派", L"Genre"), {base_cols.genre_x, hdr.y, genre_w - 8.f, hdr.h}, 10, DWRITE_TEXT_ALIGNMENT_LEADING);
             }
-            if (show_year) {
-                draw_text(ui_text(ui_en, L"年份", L"Year"), {col_year_x, hdr.y, year_w, hdr.h},
-                    12.f, hdr_ink, hdr_wt, DWRITE_TEXT_ALIGNMENT_TRAILING, false, false);
+            if (base_cols.comp) {
+                draw_hdr_col(ui_text(ui_en, L"作曲", L"Composer"), {base_cols.comp_x, hdr.y, comp_w - 8.f, hdr.h}, 11, DWRITE_TEXT_ALIGNMENT_LEADING);
+            }
+            if (base_cols.trkno) {
+                draw_hdr_col(ui_text(ui_en, L"音轨", L"Track"), {base_cols.trkno_x, hdr.y, trkno_w, hdr.h}, 12, DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            if (base_cols.spec) {
+                draw_hdr_col(ui_text(ui_en, L"格式", L"Format"), {base_cols.spec_x, hdr.y, spec_w, hdr.h}, 6, DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            if (base_cols.sspec) {
+                draw_hdr_col(ui_text(ui_en, L"规格", L"Spec"), {base_cols.sspec_x, hdr.y, sspec_w, hdr.h}, 7, DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+            if (base_cols.br) {
+                draw_hdr_col(ui_text(ui_en, L"码率", L"Bitrate"), {base_cols.br_x, hdr.y, br_w, hdr.h}, 8, DWRITE_TEXT_ALIGNMENT_TRAILING);
+            }
+            if (base_cols.size) {
+                draw_hdr_col(ui_text(ui_en, L"大小", L"Size"), {base_cols.size_x, hdr.y, size_w, hdr.h}, 9, DWRITE_TEXT_ALIGNMENT_TRAILING);
+            }
+            if (base_cols.fav) {
+                const bool fav_sorted = state.active_sort_mode == 13;
+                const bool fav_hov = state.hover_command == Command::list_header_sort && state.hover_index == 13;
+                const float hv = hover_progress(Command::list_header_sort, 13, fav_hov);
+                const Rect fhit{base_cols.fav_x - 2.f, hdr.y + 3.f, fav_w + 4.f, std::max(16.f, hdr.h - 6.f)};
+                if (hv > .02f) fill_rect(fhit, alpha_c(pal_.ink_primary, (pal_.light ? .045f : .055f) * hv), 6.f);
+                if (fav_sorted || hv > .02f) {
+                    const Color hc = fav_sorted ? pal_.heart : lerp_color(hdr_ink, pal_.ink_primary, .6f * hv);
+                    draw_icon(Icon::heart, {base_cols.fav_x + (fav_w - 12.f) * .5f, hdr.cy() - 6.f, 12.f, 12.f},
+                        hc, 1.45f, fav_sorted && state.active_sort_desc ? hc : Color{0, 0, 0, 0});
+                }
+                add_hit(hits, fhit, Command::list_header_sort, 13, 34);
+            }
+            if (base_cols.dur) {
+                draw_hdr_col(ui_text(ui_en, L"时长", L"Time"), {base_cols.dur_x, hdr.y, dur_w, hdr.h}, 3, DWRITE_TEXT_ALIGNMENT_TRAILING);
+            }
+            if (base_cols.year) {
+                draw_hdr_col(ui_text(ui_en, L"年份", L"Year"), {base_cols.year_x, hdr.y, year_w, hdr.h}, 5, DWRITE_TEXT_ALIGNMENT_TRAILING);
             }
             const float hairline = 1.f / std::max(1.f, current_dpi_ / 96.f);
             if (dashboard_surface_.hair_fade) {
@@ -5359,40 +5673,25 @@ void Renderer::draw_amber_dashboard(
                         500, DWRITE_TEXT_ALIGNMENT_CENTER, true, false);
                 }
 
+                if (show_cover) {
+                    const Rect thumb{list_cover_x, std::round(row.cy() - list_cover_sz * .5f), list_cover_sz, list_cover_sz};
+                    const float thumb_r = 6.f;
+                    if (auto* bmp = get_artwork_bitmap(trk_alb->key, true, artwork)) draw_rounded_bitmap(bmp, thumb, thumb_r);
+                    else draw_cover_placeholder(thumb, thumb_r, false, trk_alb->key);
+                    stroke_rect(thumb.inset(.5f, .5f), pal_.ring_hairline, thumb_r, .85f);
+                }
+
                 // Avoid overlapping floating locate_btn on rows near the bottom-right corner
                 const bool loc_overlaps = !layout.locate_btn.empty() &&
                     row.bottom() > layout.locate_btn.y - 2.f && row.y < layout.locate_btn.bottom() + 2.f &&
                     list_vis_right > layout.locate_btn.x - 6.f;
                 const float eff_right = loc_overlaps ? std::min(list_vis_right, layout.locate_btn.x - 6.f) : list_vis_right;
-                float r_year_x = col_year_x, r_dur_x = col_dur_x, r_fav_x = col_fav_x, r_spec_x = col_spec_x, r_alb_x = col_alb_x;
-                bool r_show_year = show_year, r_show_dur = show_dur, r_show_fav = show_fav, r_show_spec = show_spec, r_show_alb = show_alb;
-                float eff_first = list_first_right;
-                if (loc_overlaps) {
-                    float rp = eff_right - list_right_pad;
-                    bool hp = false;
-                    auto rpack = [&](bool& enabled, float w, float gap, float min_title, float& out_x) {
-                        if (!enabled) return;
-                        const float cand = rp - (hp ? gap : 0.f) - w;
-                        if (cand - list_title_x < min_title) {
-                            enabled = false;
-                            return;
-                        }
-                        rp = cand;
-                        out_x = cand;
-                        hp = true;
-                    };
-                    rpack(r_show_year, year_w, col_gap,   90.f,  r_year_x);
-                    rpack(r_show_dur,  dur_w,  col_gap,   80.f,  r_dur_x);
-                    rpack(r_show_fav,  fav_w,  tight_gap, 80.f,  r_fav_x);
-                    rpack(r_show_spec, spec_w, tight_gap, 130.f, r_spec_x);
-                    rpack(r_show_alb,  alb_w,  col_gap,   120.f, r_alb_x);
-                    eff_first = hp ? rp : (eff_right - list_right_pad);
-                }
-                const float title_right = (r_show_year || r_show_dur || r_show_fav || r_show_spec || r_show_alb
-                    ? std::min(list_first_right, eff_first) : (eff_right - list_right_pad)) - 14.f;
+                const ListColLayout rc = loc_overlaps ? pack_list_cols(eff_right, 120.f) : base_cols;
+                const float title_right = (rc.any
+                    ? std::min(list_first_right, rc.first_right) : (eff_right - list_right_pad)) - 14.f;
                 const float title_w = std::max(40.f, title_right - list_title_x);
                 const auto& artists = track.credited_artists();
-                const bool two_line = !artists.empty() && list_step >= 46.f;
+                const bool two_line = !rc.artist && !artists.empty() && list_step >= 46.f;
                 const float title_sz = (list_step >= 48.f) ? 14.5f : 13.5f;
                 if (state.hover_command == Command::track_select && state.hover_index == index && state.hover_dwell >= .25 &&
                     measure_text_width(track.title, title_sz, active ? 600 : 500) > title_w) {
@@ -5405,14 +5704,31 @@ void Renderer::draw_amber_dashboard(
                     draw_text(artists, {list_title_x, row.cy() + 2.f, title_w, 16.f}, 12.5f,
                         alpha_c(pal_.ink_secondary, hovered ? .98f : .88f));
                 }
-                if (r_show_alb) {
+                const Color meta_ink = alpha_c(pal_.ink_secondary, active ? .96f : (hovered ? .96f : .86f));
+                const Color tech_ink = alpha_c(pal_.ink_secondary, active ? .96f : (hovered ? .94f : .82f));
+                if (rc.artist && !artists.empty()) {
+                    draw_text(artists, {rc.artist_x, row.y, artist_w - 8.f, row.h}, 13.f, meta_ink, 400);
+                }
+                if (rc.alb) {
                     const std::wstring& alb_txt = !track.album.empty() ? track.album : trk_alb->title;
                     if (!alb_txt.empty()) {
-                        draw_text(alb_txt, {r_alb_x, row.y, alb_w - 8.f, row.h}, 13.f,
-                            alpha_c(pal_.ink_secondary, active ? .96f : (hovered ? .96f : .86f)), 400);
+                        draw_text(alb_txt, {rc.alb_x, row.y, alb_w - 8.f, row.h}, 13.f, meta_ink, 400);
                     }
                 }
-                if (r_show_spec) {
+                if (rc.genre && !track.genre.empty()) {
+                    draw_text(track.genre, {rc.genre_x, row.y, genre_w - 8.f, row.h}, 12.5f, tech_ink, 400);
+                }
+                if (rc.comp && !track.composer.empty()) {
+                    draw_text(track.composer, {rc.comp_x, row.y, comp_w - 8.f, row.h}, 12.5f, tech_ink, 400);
+                }
+                if (rc.trkno) {
+                    const std::wstring tn_txt = short_track_no_label(track, album_is_multi_disc(*trk_alb));
+                    if (!tn_txt.empty()) {
+                        draw_text(tn_txt, {rc.trkno_x, row.y, trkno_w, row.h}, 12.f, tech_ink, 400,
+                            DWRITE_TEXT_ALIGNMENT_CENTER, true, false);
+                    }
+                }
+                if (rc.spec) {
                     const std::wstring& full_spec = !track.spec.empty() ? track.spec : trk_alb->spec;
                     const std::wstring badge_txt = short_codec_label(track.codec, full_spec);
                     if (!badge_txt.empty()) {
@@ -5420,7 +5736,7 @@ void Renderer::draw_amber_dashboard(
                         const bool show_pill = active || hovered;
                         const float badge_w = std::min(spec_w, std::max(40.f,
                             measure_text_width(badge_txt, 12.f, (hr && show_pill) ? 600 : 500, true) + 12.f));
-                        const Rect sp{r_spec_x + (spec_w - badge_w) * .5f, row.cy() - 10.5f, badge_w, 21.f};
+                        const Rect sp{rc.spec_x + (spec_w - badge_w) * .5f, row.cy() - 10.5f, badge_w, 21.f};
                         if (hr && show_pill) {
                             fill_rect(sp, alpha_c(pal_.accent, active ? (pal_.light ? .10f : .15f) : (pal_.light ? .065f : .095f)), 10.5f);
                         }
@@ -5430,39 +5746,56 @@ void Renderer::draw_amber_dashboard(
                         draw_text(badge_txt, sp, 12.f, sp_ink, (hr && show_pill) ? 600 : 500, DWRITE_TEXT_ALIGNMENT_CENTER, true, false);
                     }
                 }
-                if (r_show_fav) {
+                if (rc.sspec) {
+                    const std::wstring ss_txt = short_sample_spec_label(track, trk_alb->spec);
+                    if (!ss_txt.empty()) {
+                        draw_text(ss_txt, {rc.sspec_x, row.y, sspec_w, row.h}, 12.f, tech_ink, 500,
+                            DWRITE_TEXT_ALIGNMENT_CENTER, true, false);
+                    }
+                }
+                if (rc.br && track.bitrate > 0) {
+                    draw_text(std::to_wstring(track.bitrate) + L" kbps", {rc.br_x, row.y, br_w, row.h},
+                        12.f, tech_ink, 400, DWRITE_TEXT_ALIGNMENT_TRAILING, true, false);
+                }
+                if (rc.size) {
+                    const std::wstring sz_txt = short_file_size_label(track.file_size);
+                    if (!sz_txt.empty()) {
+                        draw_text(sz_txt, {rc.size_x, row.y, size_w, row.h}, 12.f, tech_ink, 400,
+                            DWRITE_TEXT_ALIGNMENT_TRAILING, true, false);
+                    }
+                }
+                if (rc.fav) {
                     const bool fav_hov = state.hover_command == Command::track_fav && state.hover_index == index;
                     const float heart_vis = track.favorite ? 1.f
                         : (fav_hov ? 1.f : (row_hover > .02f ? (.34f + row_hover * .46f) : (active ? .44f : (pal_.light ? .34f : .30f))));
                     if (track.favorite) {
-                        fill_circle(r_fav_x + fav_w * .5f, row.cy(), fav_hov ? 11.5f : 9.5f,
+                        fill_circle(rc.fav_x + fav_w * .5f, row.cy(), fav_hov ? 11.5f : 9.5f,
                             alpha_c(pal_.heart, fav_hov ? (pal_.light ? .16f : .24f) : (pal_.light ? .09f : .13f)));
                     } else if (fav_hov) {
-                        fill_circle(r_fav_x + fav_w * .5f, row.cy(), 11.f, alpha_c(pal_.ink_primary, pal_.light ? .065f : .09f));
+                        fill_circle(rc.fav_x + fav_w * .5f, row.cy(), 11.f, alpha_c(pal_.ink_primary, pal_.light ? .065f : .09f));
                     }
                     const Color heart_stroke = track.favorite
                         ? pal_.heart
                         : (fav_hov ? pal_.ink_primary : alpha_c(pal_.ink_secondary, heart_vis));
-                    draw_icon(Icon::heart, {r_fav_x + (fav_w - 14.f) * .5f, row.cy() - 7.f, 14.f, 14.f},
+                    draw_icon(Icon::heart, {rc.fav_x + (fav_w - 14.f) * .5f, row.cy() - 7.f, 14.f, 14.f},
                         heart_stroke, 1.5f, track.favorite ? pal_.heart : Color{0, 0, 0, 0});
                 }
-                if (r_show_dur) {
-                    draw_text(format_time(track.duration), {r_dur_x, row.y, dur_w, row.h},
+                if (rc.dur) {
+                    draw_text(format_time(track.duration), {rc.dur_x, row.y, dur_w, row.h},
                         13.f, active ? pal_.ink_primary : alpha_c(pal_.ink_secondary, hovered ? 1.f : .94f),
                         active ? 500 : 400, DWRITE_TEXT_ALIGNMENT_TRAILING, true, false);
                 }
-                if (r_show_year) {
+                if (rc.year) {
                     const std::wstring yr_txt = short_year_label(track.year, trk_alb->year);
                     if (!yr_txt.empty()) {
-                        draw_text(yr_txt, {r_year_x, row.y, year_w, row.h}, 12.5f,
-                            alpha_c(pal_.ink_secondary, active ? .96f : (hovered ? .94f : .82f)),
-                            400, DWRITE_TEXT_ALIGNMENT_TRAILING, true, false);
+                        draw_text(yr_txt, {rc.year_x, row.y, year_w, row.h}, 12.5f,
+                            tech_ink, 400, DWRITE_TEXT_ALIGNMENT_TRAILING, true, false);
                     }
                 }
                 const Rect row_hit{row.x, row.y, std::max(row.w, list_vis_right - row.x), row.h};
                 add_hit(hits, row_hit, Command::track_select, index, 28);
                 add_hit(hits, {row.x, row.y, list_sheet ? 48.f : 36.f, row.h}, Command::track_play_pause, index, 31);
-                if (r_show_fav) add_hit(hits, {r_fav_x, row.y, fav_w, row.h}, Command::track_fav, index, 32);
+                if (rc.fav) add_hit(hits, {rc.fav_x, row.y, fav_w, row.h}, Command::track_fav, index, 32);
             }
             if (state.drag_track_row >= 0 && state.drag_track_playlist < 0 && state.drag_track_insert >= 0) {
                 const size_t ins = std::min<size_t>(static_cast<size_t>(state.drag_track_insert), flat.size());
@@ -6597,21 +6930,53 @@ void Renderer::draw_amber_dashboard(
             const bool hov = state.hover_command == cmd;
             const bool prs = state.press_command == cmd;
             const float hover = hover_progress(cmd, 0, hov);
-            const float nudge = (ic == Icon::chev_l ? -1.5f : 1.5f) * hover;
-            const Rect pill = rect.inset(prs ? 1.f : (-0.5f * hover), prs ? 1.5f : (-0.75f * hover));
+            const float optical_bias = (ic == Icon::chev_l ? -.6f : .6f);
+            const float nudge = (ic == Icon::chev_l ? -1.6f : 1.6f) * hover;
+            const Rect pill = rect.inset(prs ? 1.f : (-0.6f * hover), prs ? 1.f : (-0.6f * hover));
             const float r = std::min(pill.w, pill.h) * .5f;
-            if (prs || hover > .01f) {
-                draw_soft_shadow(pill, r, 14.f, 3.f, (pal_.light ? .05f : .20f) * hover);
-                draw_glass_capsule(pill, r, hover, prs, false, prs ? .88f : hover * .84f);
+            const auto pill_rr = D2D1::RoundedRect(D2D1::RectF(pill.x, pill.y, pill.right(), pill.bottom()), r, r);
+            const float shell_a = prs ? .96f : (.72f + .28f * hover);
+            draw_soft_shadow(pill, r, 14.f, 3.f, (pal_.light ? (.052f + .035f * hover) : (.22f + .10f * hover)) * shell_a);
+            draw_frosted_backdrop(pill, r, pal_.light ? 20.f : 22.f, pal_.light ? 1.38f : 1.48f, pal_.light ? 0.028f : 0.022f);
+            if (pal_.light) {
+                fill_rect(pill, rgba(0xff, 0xff, 0xff, (.54f + .24f * hover) * shell_a), r);
+                if (dashboard_surface_.dock_gloss) {
+                    dashboard_surface_.dock_gloss->SetStartPoint({0.f, pill.y});
+                    dashboard_surface_.dock_gloss->SetEndPoint({0.f, pill.bottom()});
+                    dashboard_surface_.dock_gloss->SetOpacity(.62f * shell_a);
+                    ctx_->FillRoundedRectangle(pill_rr, dashboard_surface_.dock_gloss.Get());
+                    dashboard_surface_.dock_gloss->SetOpacity(1.f);
+                }
+                stroke_rect(pill.inset(1.1f, 1.1f), rgba(0xff, 0xff, 0xff, .92f * shell_a), std::max(0.f, r - 1.1f), .9f);
+                stroke_rect(pill.inset(.5f, .5f), rgba(0x16, 0x1e, 0x30, (.085f + .055f * hover) * shell_a), std::max(0.f, r - .5f), .85f);
+            } else {
+                fill_rect(pill, rgba(0xff, 0xff, 0xff, (.065f + .075f * hover) * shell_a), r);
+                if (dashboard_surface_.dock_gloss) {
+                    dashboard_surface_.dock_gloss->SetStartPoint({0.f, pill.y});
+                    dashboard_surface_.dock_gloss->SetEndPoint({0.f, pill.bottom()});
+                    dashboard_surface_.dock_gloss->SetOpacity((.46f + .24f * hover) * shell_a);
+                    ctx_->FillRoundedRectangle(pill_rr, dashboard_surface_.dock_gloss.Get());
+                    dashboard_surface_.dock_gloss->SetOpacity(1.f);
+                }
                 if (hover > .01f) {
-                    fill_rect(pill, alpha_c(pal_.light ? pal_.accent : pal_.accent_bright, (pal_.light ? .05f : .08f) * hover), r);
+                    fill_rect(pill, alpha_c(pal_.accent_bright, .085f * hover), r);
+                }
+                stroke_rect(pill.inset(1.2f, 1.2f), rgba(0xff, 0xff, 0xff, (.08f + .05f * hover) * shell_a), std::max(0.f, r - 1.2f), .8f);
+                if (dashboard_surface_.dock_rim) {
+                    dashboard_surface_.dock_rim->SetStartPoint({pill.x, pill.y});
+                    dashboard_surface_.dock_rim->SetEndPoint({pill.right(), pill.bottom()});
+                    dashboard_surface_.dock_rim->SetOpacity((.68f + .32f * hover) * shell_a);
+                    const Rect rim = pill.inset(.5f, .5f);
+                    ctx_->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(rim.x, rim.y, rim.right(), rim.bottom()),
+                        std::max(0.f, r - .5f), std::max(0.f, r - .5f)), dashboard_surface_.dock_rim.Get(), .95f);
+                    dashboard_surface_.dock_rim->SetOpacity(1.f);
                 }
             }
             const float ic_sz = 18.f;
-            const float ic_a = .36f + .64f * hover;
-            const Color ic_col = lerp_color(pal_.ink_secondary, pal_.ink_primary, .46f + .54f * hover);
-            draw_icon(ic, {pill.cx() - ic_sz * .5f + nudge, pill.cy() - ic_sz * .5f, ic_sz, ic_sz},
-                alpha_c(ic_col, ic_col.a * ic_a), 1.55f);
+            const float ic_a = .72f + .28f * hover;
+            const Color ic_col = lerp_color(pal_.ink_secondary, pal_.ink_primary, .64f + .36f * hover);
+            draw_icon(ic, {std::round(pill.cx() - ic_sz * .5f + optical_bias + nudge), std::round(pill.cy() - ic_sz * .5f), ic_sz, ic_sz},
+                alpha_c(ic_col, ic_col.a * ic_a), 1.65f);
             add_hit(hits, rect, cmd, 0, 72);
         };
         draw_stage_arrow(layout.album_prev, Icon::chev_l, Command::coverflow_prev, can_prev);
@@ -6750,8 +7115,9 @@ void Renderer::draw_amber_dashboard(
             add_hit(hits, cover, Command::toggle_cover_lightbox, SIZE_MAX, 36);
             const float meta_x = cover.w < layout.stage_art.w - 4.f ? cover.x : layout.stage_meta.x;
             const float meta_w = cover.w < layout.stage_art.w - 4.f ? std::max(cover.w, layout.stage_meta.right() - cover.x) : layout.stage_meta.w;
+            const float stage_title_fs = std::clamp(meta_w * 0.085f, 20.f, 27.f);
             draw_text(state.playback.title, {meta_x, layout.stage_meta.y, meta_w, 36.f},
-                      27.f, pal_.ink_primary, 700, DWRITE_TEXT_ALIGNMENT_LEADING);
+                      stage_title_fs, pal_.ink_primary, 700, DWRITE_TEXT_ALIGNMENT_LEADING);
             float artist_w = meta_w;
             if (!state.playback.spec.empty() && meta_w >= 210.f) {
                 const bool hr = is_hires_spec(state.playback.spec);
@@ -6900,7 +7266,7 @@ void Renderer::draw_dashboard_dock(
         const Rect dock = layout.dock;
         const bool wide_dock = layout.width >= 760.f;
         const bool full_left_c = !state.amber_focus_lyrics && wide_dock && (layout.width - layout.playlist_panel.w >= 600.f);
-        const bool inside_center_card = !state.amber_focus_lyrics && wide_dock && full_left_c && layout.main_panel.w >= 580.f;
+        const bool inside_center_card = !state.amber_focus_lyrics && wide_dock && full_left_c && layout.main_panel.w >= 600.f;
         const Rect dock_card = wide_dock
             ? Rect{dock.x + 2.f, dock.y - 5.f, std::max(0.f, dock.w - 4.f), 56.f}
             : Rect{dock.x + (layout.width < 420.f ? 3.f : 6.f), dock.y + 2.f,
@@ -6976,8 +7342,8 @@ void Renderer::draw_dashboard_dock(
             const Rect inner_rim = dock_card.inset(1.4f, 1.4f);
             const float inner_r = std::max(0.f, dock_r - 1.4f);
             stroke_rect(inner_rim,
-                pal_.light ? rgba(0xff, 0xff, 0xff, .42f) : rgba(0xff, 0xff, 0xff, .065f),
-                inner_r, .85f);
+                pal_.light ? rgba(0xff, 0xff, 0xff, .72f) : rgba(0xff, 0xff, 0xff, .135f),
+                inner_r, .9f);
         }
         if (dashboard_surface_.dock_rim) {
             dashboard_surface_.dock_rim->SetStartPoint({dock_card.x, dock_card.y});

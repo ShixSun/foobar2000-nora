@@ -13,7 +13,7 @@
 namespace amber {
 namespace {
 
-constexpr wchar_t kWindowClass[] = L"NoraNativeView";
+constexpr wchar_t kWindowClass[] = L"ShixNativeView";
 constexpr UINT_PTR kTimerId = 1;
 constexpr UINT_PTR kDwmSyncTimerId = 2;
 constexpr UINT_PTR kRootMinMaxSubclassId = 0x414D4253u;
@@ -458,7 +458,7 @@ HWND NativeView::create(HWND parent, Rect bounds, bool child) {
     DWORD ex_style = child ? 0 : WS_EX_APPWINDOW;
 
     hwnd_ = CreateWindowExW(
-        ex_style, kWindowClass, L"Nora for foobar2000", style,
+        ex_style, kWindowClass, L"foobar2000-shix", style,
         static_cast<int>(std::lround(bounds.x)),
         static_cast<int>(std::lround(bounds.y)),
         std::max(1, static_cast<int>(std::lround(bounds.w))),
@@ -1219,6 +1219,7 @@ void NativeView::set_config(const PanelConfig& config) {
     state_.lyrics_visible = state_.lyrics_visible && state_.amber_options.lyrics;
     state_.lyrics_panel_progress = state_.lyrics_visible ? 1.f : 0.f;
     state_.show_lyric_trans = state_.amber_options.translated_lyrics;
+    state_.show_lyric_romaji = state_.amber_options.romaji_lyrics;
     state_.reduced_motion = state_.system_reduced_motion || state_.amber_options.reduce_motion;
     if (previous_start_view != state_.amber_options.view ||
         (state_.catalog_playlist_id.empty() && state_.amber_options.view != AmberStartView::panel)) {
@@ -1978,18 +1979,33 @@ void NativeView::invoke(Command command, size_t index, float value) {
             AppendMenuW(menu, MF_STRING | is_checked(3, false), 40, ui_text(en, L"时长\t从短到长", L"Duration\tShortest"));
             AppendMenuW(menu, MF_STRING | is_checked(3, true), 41, ui_text(en, L"时长\t从长到短", L"Duration\tLongest"));
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | is_checked(5, true), 42, ui_text(en, L"年份\t最新优先", L"Year\tNewest"));
+            AppendMenuW(menu, MF_STRING | is_checked(5, false), 43, ui_text(en, L"年份\t最早优先", L"Year\tOldest"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING | is_checked(8, true), 44, ui_text(en, L"码率\t从高到低", L"Bitrate\tHighest"));
+            AppendMenuW(menu, MF_STRING | is_checked(9, true), 45, ui_text(en, L"文件大小\t从大到小", L"Size\tLargest"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
             AppendMenuW(menu, MF_STRING | (state_.active_sort_mode == 4 ? MF_CHECKED : 0), 50, ui_text(en, L"随机排序", L"Shuffle"));
             if (HMENU col_menu = CreatePopupMenu()) {
-                const auto col_checked = [&](uint8_t bit) -> UINT {
+                const auto col_checked = [&](uint16_t bit) -> UINT {
                     return (state_.list_columns & bit) ? MF_CHECKED : 0;
                 };
-                AppendMenuW(col_menu, MF_STRING | col_checked(kListColAlbum),    60, ui_text(en, L"专辑", L"Album"));
-                AppendMenuW(col_menu, MF_STRING | col_checked(kListColFormat),   61, ui_text(en, L"格式", L"Format"));
-                AppendMenuW(col_menu, MF_STRING | col_checked(kListColFavorite), 62, ui_text(en, L"喜爱", L"Favorite"));
-                AppendMenuW(col_menu, MF_STRING | col_checked(kListColDuration), 63, ui_text(en, L"时长", L"Duration"));
-                AppendMenuW(col_menu, MF_STRING | col_checked(kListColYear),     64, ui_text(en, L"年份", L"Year"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColArtist),     65, ui_text(en, L"艺术家", L"Artist"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColAlbum),      60, ui_text(en, L"专辑", L"Album"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColFormat),     61, ui_text(en, L"格式", L"Format"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColFavorite),   62, ui_text(en, L"喜爱", L"Favorite"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColDuration),   63, ui_text(en, L"时长", L"Duration"));
                 AppendMenuW(col_menu, MF_SEPARATOR, 0, nullptr);
-                AppendMenuW(col_menu, MF_STRING | (state_.list_columns == kListColAll ? MF_GRAYED : 0), 69, ui_text(en, L"恢复默认列", L"Reset Columns"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColCover),      72, ui_text(en, L"封面", L"Cover"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColYear),       64, ui_text(en, L"年份", L"Year"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColGenre),      66, ui_text(en, L"流派", L"Genre"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColComposer),   67, ui_text(en, L"作曲", L"Composer"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColTrackNo),    68, ui_text(en, L"音轨", L"Track"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColSampleSpec), 69, ui_text(en, L"规格", L"Spec"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColBitrate),    70, ui_text(en, L"码率", L"Bitrate"));
+                AppendMenuW(col_menu, MF_STRING | col_checked(kListColFileSize),   71, ui_text(en, L"大小", L"Size"));
+                AppendMenuW(col_menu, MF_SEPARATOR, 0, nullptr);
+                AppendMenuW(col_menu, MF_STRING | (state_.list_columns == kListColDefault ? MF_GRAYED : 0), 79, ui_text(en, L"恢复默认列", L"Reset Columns"));
                 AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                 AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(col_menu), ui_text(en, L"显示列", L"Visible Columns"));
             }
@@ -2026,9 +2042,12 @@ void NativeView::invoke(Command command, size_t index, float value) {
             else if (choice == 20 || choice == 21) invoke(Command::sort_tracks, 1, choice == 21 ? -1.f : 1.f);
             else if (choice == 30 || choice == 31) invoke(Command::sort_tracks, 2, choice == 31 ? -1.f : 1.f);
             else if (choice == 40 || choice == 41) invoke(Command::sort_tracks, 3, choice == 41 ? -1.f : 1.f);
+            else if (choice == 42 || choice == 43) invoke(Command::sort_tracks, 5, choice == 42 ? -1.f : 1.f);
+            else if (choice == 44) invoke(Command::sort_tracks, 8, -1.f);
+            else if (choice == 45) invoke(Command::sort_tracks, 9, -1.f);
             else if (choice == 50) invoke(Command::sort_tracks, 4, 1.f);
-            else if (choice >= 60 && choice <= 64) invoke(Command::toggle_list_column, static_cast<size_t>(choice - 60));
-            else if (choice == 69) invoke(Command::toggle_list_column, SIZE_MAX);
+            else if (choice >= 60 && choice < 60 + static_cast<int>(kListColCount)) invoke(Command::toggle_list_column, static_cast<size_t>(choice - 60));
+            else if (choice == 79) invoke(Command::toggle_list_column, SIZE_MAX);
         } else {
             if (choice == 10 || choice == 11) {
                 invoke(Command::sort_playlist, static_cast<size_t>(SortMode::title), choice == 11 ? -1.f : 1.f);
@@ -2047,16 +2066,25 @@ void NativeView::invoke(Command command, size_t index, float value) {
         HMENU menu = CreatePopupMenu();
         if (!menu) break;
         const bool en = is_english_ui(state_);
-        const auto col_checked = [&](uint8_t bit) -> UINT {
+        const auto col_checked = [&](uint16_t bit) -> UINT {
             return (state_.list_columns & bit) ? MF_CHECKED : 0;
         };
-        AppendMenuW(menu, MF_STRING | col_checked(kListColAlbum),    10, ui_text(en, L"专辑", L"Album"));
-        AppendMenuW(menu, MF_STRING | col_checked(kListColFormat),   11, ui_text(en, L"格式", L"Format"));
-        AppendMenuW(menu, MF_STRING | col_checked(kListColFavorite), 12, ui_text(en, L"喜爱", L"Favorite"));
-        AppendMenuW(menu, MF_STRING | col_checked(kListColDuration), 13, ui_text(en, L"时长", L"Duration"));
-        AppendMenuW(menu, MF_STRING | col_checked(kListColYear),     14, ui_text(en, L"年份", L"Year"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColArtist),     15, ui_text(en, L"艺术家", L"Artist"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColAlbum),      10, ui_text(en, L"专辑", L"Album"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColFormat),     11, ui_text(en, L"格式", L"Format"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColFavorite),   12, ui_text(en, L"喜爱", L"Favorite"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColDuration),   13, ui_text(en, L"时长", L"Duration"));
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(menu, MF_STRING | (state_.list_columns == kListColAll ? MF_GRAYED : 0), 19, ui_text(en, L"恢复默认列", L"Reset Columns"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColCover),      22, ui_text(en, L"封面", L"Cover"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColYear),       14, ui_text(en, L"年份", L"Year"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColGenre),      16, ui_text(en, L"流派", L"Genre"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColComposer),   17, ui_text(en, L"作曲", L"Composer"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColTrackNo),    18, ui_text(en, L"音轨", L"Track"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColSampleSpec), 19, ui_text(en, L"规格", L"Spec"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColBitrate),    20, ui_text(en, L"码率", L"Bitrate"));
+        AppendMenuW(menu, MF_STRING | col_checked(kListColFileSize),   21, ui_text(en, L"大小", L"Size"));
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING | (state_.list_columns == kListColDefault ? MF_GRAYED : 0), 29, ui_text(en, L"恢复默认列", L"Reset Columns"));
         const POINT point = dip_to_screen(state_.mouse_x, state_.mouse_y);
         std::weak_ptr<int> alive = lifetime_;
         HWND fg = GetAncestor(hwnd_, GA_ROOT);
@@ -2066,15 +2094,15 @@ void NativeView::invoke(Command command, size_t index, float value) {
         DestroyMenu(menu);
         if (alive.expired() || !hwnd_) return;
         PostMessageW(hwnd_, WM_NULL, 0, 0);
-        if (choice >= 10 && choice <= 14) invoke(Command::toggle_list_column, static_cast<size_t>(choice - 10));
-        else if (choice == 19) invoke(Command::toggle_list_column, SIZE_MAX);
+        if (choice >= 10 && choice < 10 + static_cast<int>(kListColCount)) invoke(Command::toggle_list_column, static_cast<size_t>(choice - 10));
+        else if (choice == 29) invoke(Command::toggle_list_column, SIZE_MAX);
         break;
     }
     case Command::toggle_list_column:
-        if (index < 5) {
-            state_.list_columns ^= static_cast<uint8_t>(1u << index);
+        if (index < kListColCount) {
+            state_.list_columns ^= static_cast<uint16_t>(1u << index);
         } else {
-            state_.list_columns = kListColAll;
+            state_.list_columns = kListColDefault;
         }
         host_->save_settings(state_);
         break;
@@ -2686,7 +2714,14 @@ void NativeView::invoke(Command command, size_t index, float value) {
         host_->save_settings(state_);
         state_.show_notice(state_.show_lyric_trans
             ? ui_text(state_, L"已显示双语译文", L"Translations shown")
-            : ui_text(state_, L"仅显示原文歌词", L"Original lyrics only"), 1.6);
+            : ui_text(state_, L"已隐藏双语译文", L"Translations hidden"), 1.6);
+        break;
+    case Command::toggle_lyric_romaji:
+        state_.amber_options.romaji_lyrics = state_.show_lyric_romaji = !state_.show_lyric_romaji;
+        host_->save_settings(state_);
+        state_.show_notice(state_.show_lyric_romaji
+            ? ui_text(state_, L"已显示罗马音", L"Romaji shown")
+            : ui_text(state_, L"已隐藏罗马音", L"Romaji hidden"), 1.6);
         break;
     case Command::lyric_font_larger:
         if (state_.amber_focus_lyrics) state_.focus_lyric_font_size = std::min(60.f, state_.focus_lyric_font_size + 2.f);
@@ -2729,8 +2764,17 @@ void NativeView::invoke(Command command, size_t index, float value) {
         }
         break;
     }
+    case Command::list_header_sort: {
+        if (index >= kTrackSortCount || index == 4) break;
+        const bool default_desc = (index == 3 || index == 5 || index == 7 || index == 8 || index == 9 || index == 13);
+        const bool next_desc = (state_.active_sort_mode == static_cast<int>(index))
+            ? !state_.active_sort_desc
+            : default_desc;
+        invoke(Command::sort_tracks, index, next_desc ? -1.f : 1.f);
+        break;
+    }
     case Command::sort_tracks: {
-        if (index > 4) break;
+        if (index >= kTrackSortCount) break;
         const bool desc = (index != 4) && (value < -0.5f);
         state_.active_sort_mode = static_cast<int>(index);
         state_.active_sort_desc = desc;
@@ -2745,6 +2789,15 @@ void NativeView::invoke(Command command, size_t index, float value) {
             case 2: state_.show_notice(desc ? ui_text(en, L"已按专辑倒序排序", L"Sorted by album Z-A") : ui_text(en, L"已按专辑正序排序", L"Sorted by album A-Z"), 1.6); break;
             case 3: state_.show_notice(desc ? ui_text(en, L"已按时长降序排序", L"Sorted by duration longest") : ui_text(en, L"已按时长升序排序", L"Sorted by duration shortest"), 1.6); break;
             case 4: state_.show_notice(ui_text(en, L"已随机排序", L"Shuffled tracks"), 1.6); break;
+            case 5: state_.show_notice(desc ? ui_text(en, L"已按年份降序排序", L"Sorted by year newest") : ui_text(en, L"已按年份升序排序", L"Sorted by year oldest"), 1.6); break;
+            case 6: state_.show_notice(desc ? ui_text(en, L"已按格式倒序排序", L"Sorted by format Z-A") : ui_text(en, L"已按格式正序排序", L"Sorted by format A-Z"), 1.6); break;
+            case 7: state_.show_notice(desc ? ui_text(en, L"已按规格从高到低排序", L"Sorted by spec highest") : ui_text(en, L"已按规格从低到高排序", L"Sorted by spec lowest"), 1.6); break;
+            case 8: state_.show_notice(desc ? ui_text(en, L"已按码率从高到低排序", L"Sorted by bitrate highest") : ui_text(en, L"已按码率从低到高排序", L"Sorted by bitrate lowest"), 1.6); break;
+            case 9: state_.show_notice(desc ? ui_text(en, L"已按大小从大到小排序", L"Sorted by size largest") : ui_text(en, L"已按大小从小到大排序", L"Sorted by size smallest"), 1.6); break;
+            case 10: state_.show_notice(desc ? ui_text(en, L"已按流派倒序排序", L"Sorted by genre Z-A") : ui_text(en, L"已按流派正序排序", L"Sorted by genre A-Z"), 1.6); break;
+            case 11: state_.show_notice(desc ? ui_text(en, L"已按作曲倒序排序", L"Sorted by composer Z-A") : ui_text(en, L"已按作曲正序排序", L"Sorted by composer A-Z"), 1.6); break;
+            case 12: state_.show_notice(desc ? ui_text(en, L"已按音轨倒序排序", L"Sorted by track desc") : ui_text(en, L"已按音轨正序排序", L"Sorted by track asc"), 1.6); break;
+            case 13: state_.show_notice(desc ? ui_text(en, L"已按喜爱优先排序", L"Sorted by favorites first") : ui_text(en, L"已按非喜爱优先排序", L"Sorted by unfavorited first"), 1.6); break;
             }
         }
         break;
@@ -4579,6 +4632,13 @@ void NativeView::on_keydown(WPARAM vk, bool is_repeat) {
     if (state_.amber_dashboard && !ctrl && !win_key && !is_repeat &&
         (vk == VK_F11 || (alt && vk == VK_RETURN))) {
         invoke(Command::amber_fullscreen);
+        return;
+    }
+    if (state_.amber_dashboard && !ctrl && !win_key && state_.lyrics_synced && !state_.lyrics.empty() &&
+        (alt || state_.amber_focus_lyrics) && (vk == VK_OEM_4 || vk == VK_OEM_6 || vk == VK_OEM_5)) {
+        if (vk == VK_OEM_4) invoke(Command::lyric_offset_earlier, 0, 0.5f);
+        else if (vk == VK_OEM_6) invoke(Command::lyric_offset_later, 0, 0.5f);
+        else if (!is_repeat) invoke(Command::lyric_offset_reset);
         return;
     }
     if (state_.amber_dashboard && state_.vol_open && !ctrl && !alt && !win_key) {

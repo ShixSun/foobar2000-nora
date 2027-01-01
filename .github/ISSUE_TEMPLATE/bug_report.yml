@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug or rendering issue in Nora for foobar2000
+description: Report a bug or rendering issue in foobar2000-shix
 labels: ["bug"]
 body:
   - type: input

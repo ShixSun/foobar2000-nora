@@ -2808,18 +2808,64 @@ int main() {
                 check(flat_playlist_tracks(ns).size() == flat_count_before,
                       "sort_tracks sorts flat playlist tracks without dropping entries");
 
-                // List Mode column customization: toggle Favorite off hides heart hit, reset restores all columns
-                check(ns.list_columns == kListColAll, "List Mode defaults to all columns enabled");
+                // List Mode column customization: defaults match Plan C (Artist, Album, Format, Favorite, Duration)
+                check(ns.list_columns == kListColDefault &&
+                      (ns.list_columns & (kListColArtist | kListColAlbum | kListColFormat | kListColFavorite | kListColDuration)) == kListColDefault &&
+                      (ns.list_columns & kListColCover) == 0,
+                      "List Mode defaults to Artist, Album, Format, Favorite, Duration");
                 nv.invoke(Command::toggle_list_column, 2); // kListColFavorite
                 check((ns.list_columns & kListColFavorite) == 0,
                       "toggle_list_column disables Favorite column bit");
+                nv.invoke(Command::toggle_list_column, 12); // kListColCover
+                nv.invoke(Command::toggle_list_column, 6);  // kListColGenre
+                nv.invoke(Command::toggle_list_column, 9);  // kListColSampleSpec
+                nv.invoke(Command::toggle_list_column, 10); // kListColBitrate
+                nv.invoke(Command::toggle_list_column, 11); // kListColFileSize
+                check((ns.list_columns & (kListColCover | kListColGenre | kListColSampleSpec | kListColBitrate | kListColFileSize)) ==
+                      (kListColCover | kListColGenre | kListColSampleSpec | kListColBitrate | kListColFileSize),
+                      "toggle_list_column enables cover thumbnails and extended list columns");
                 ns.list_scroll = 0.f;
                 nv.renderer().snapshot({}, 1440, 900, ns, {}, 96.f, &nhits);
                 check(std::none_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::track_fav; }),
                       "disabling Favorite column hides heart hit targets in List Mode");
+                check(std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::list_header_sort && h.index == 0; }) &&
+                      std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::list_header_sort && h.index == 1; }),
+                      "List Mode exposes clickable column headers for direct sorting");
+                nv.invoke(Command::list_header_sort, 1);
+                check(ns.active_sort_mode == 1 && !ns.active_sort_desc,
+                      "clicking Artist header sorts ascending first");
+                nv.invoke(Command::list_header_sort, 1);
+                check(ns.active_sort_mode == 1 && ns.active_sort_desc,
+                      "clicking active Artist header again toggles descending sort");
+                nv.invoke(Command::list_header_sort, 8);
+                check(ns.active_sort_mode == 8 && ns.active_sort_desc,
+                      "clicking Bitrate header sorts highest first");
                 nv.invoke(Command::toggle_list_column, SIZE_MAX);
-                check(ns.list_columns == kListColAll,
-                      "toggle_list_column with SIZE_MAX resets all List Mode columns");
+                check(ns.list_columns == kListColDefault,
+                      "toggle_list_column with SIZE_MAX resets List Mode columns to Plan C defaults");
+
+                // Independent Romaji lyrics toggle & timing offset pill rendering
+                check(ns.show_lyric_romaji, "Romaji lyrics default to enabled");
+                nv.invoke(Command::toggle_lyric_romaji);
+                check(!ns.show_lyric_romaji, "toggle_lyric_romaji disables Romaji independently of translations");
+                nv.invoke(Command::toggle_lyric_romaji);
+                check(ns.show_lyric_romaji, "toggle_lyric_romaji re-enables Romaji");
+                ns.user_lyric_offset = 0.5;
+                nv.renderer().snapshot({}, 1440, 900, ns, {}, 96.f, &nhits);
+                check(std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::lyric_offset_earlier; }) &&
+                      std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::lyric_offset_reset; }) &&
+                      std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::lyric_offset_later; }),
+                      "non-zero lyric timing offset exposes inline adjust/reset pill controls");
+                ns.user_lyric_offset = 0.0;
+
+                // English UI mode smoke test across List Mode with all columns + CoverFlow + Wall
+                ns.amber_options.language = UiLanguage::en;
+                ns.list_columns = kListColAll;
+                nv.renderer().snapshot({}, 1440, 900, ns, {}, 96.f, &nhits);
+                check(std::any_of(nhits.begin(), nhits.end(), [](const Hit& h) { return h.command == Command::list_header_sort; }),
+                      "English UI List Mode renders all 13 columns and interactive sort headers cleanly");
+                ns.amber_options.language = UiLanguage::auto_detect;
+                ns.list_columns = kListColDefault;
 
                 ns.focus_track(0);
                 nv.invoke(Command::delete_track, 0);

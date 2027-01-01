@@ -2532,6 +2532,57 @@ int main() {
             check(restored.depth == Depth::albums && restored.album_mode == AlbumMode::list && !restored.amber_focus_lyrics,
                   "apply_amber_start_view applies AmberStartView::list cleanly");
         }
+
+        // Multi-display & ultrawide responsive layout checks (320px narrow through 3440px ultrawide)
+        {
+            State wall_s{};
+            wall_s.amber_dashboard = true;
+            wall_s.album_mode = AlbumMode::grid;
+            const auto wall_320 = compute_amber_layout(320.f, 600.f, wall_s);
+            const float art_320 = amber_overview_row_height(wall_320) - 64.f;
+            check(wall_320.overview_columns == 2 && art_320 <= wall_320.overview_step + .01f && art_320 >= 84.f,
+                  "narrow 320x600 album wall keeps cover artwork within column step without horizontal overlap");
+
+            const auto wall_1920 = compute_amber_layout(1920.f, 1080.f, wall_s);
+            const auto wall_2560 = compute_amber_layout(2560.f, 1440.f, wall_s);
+            check(wall_1920.overview_columns >= 6 && wall_2560.overview_columns >= 8 &&
+                  wall_2560.overview_step >= 180.f && wall_2560.overview_step <= 280.f,
+                  "2K and 1080p album walls expand columns smoothly to avoid oversized empty gaps");
+
+            State cf_s{};
+            cf_s.amber_dashboard = true;
+            cf_s.album_mode = AlbumMode::coverflow;
+            const auto l_1000 = compute_amber_layout(1000.f, 700.f, cf_s);
+            const auto l_1280 = compute_amber_layout(1280.f, 720.f, cf_s);
+            check(l_1000.dock.right() + 10.f <= l_1000.locate_btn.x &&
+                  std::abs(l_1000.locate_btn.cy() - (l_1000.dock.y + 23.f)) <= 1.5f &&
+                  l_1280.dock.right() + 10.f <= l_1280.locate_btn.x &&
+                  std::abs(l_1280.locate_btn.cy() - (l_1280.dock.y + 23.f)) <= 1.5f,
+                  "1000x700 and 1280x720 keep locate button inline on the floating dock baseline");
+
+            const auto cf_3440 = compute_amber_layout(3440.f, 1440.f, cf_s);
+            check(cf_3440.album_prev.x > cf_3440.main_panel.x + 120.f &&
+                  cf_3440.album_next.right() < cf_3440.main_panel.right() - 120.f &&
+                  cf_3440.gallery_art.w >= 460.f && cf_3440.gallery_art.w <= 520.f,
+                  "ultrawide 3440x1440 coverflow keeps navigation arrows flanking the showcase");
+
+            State det_s{};
+            det_s.amber_dashboard = true;
+            det_s.depth = Depth::tracks;
+            const auto det_3440 = compute_amber_layout(3440.f, 1440.f, det_s);
+            check(det_3440.track_header.w <= 1480.f &&
+                  std::abs(det_3440.track_header.cx() - det_3440.main_panel.cx()) <= 4.f,
+                  "ultrawide album detail centers its editorial reading width cleanly");
+
+            State foc_s{};
+            foc_s.amber_dashboard = true;
+            foc_s.amber_focus_lyrics = true;
+            const auto foc_3440 = compute_amber_layout(3440.f, 1440.f, foc_s);
+            check(foc_3440.stage_art.x >= 400.f &&
+                  foc_3440.lyrics_stage.x - foc_3440.stage_art.right() <= 340.f &&
+                  foc_3440.lyrics_stage.w <= 1020.f,
+                  "ultrawide immersive lyrics centers artwork and lyrics without excessive middle gap");
+        }
     }
 
     std::cout << passed << " native core checks passed\n";

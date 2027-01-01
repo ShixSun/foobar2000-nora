@@ -594,7 +594,7 @@ struct HttpSessionPool {
     HINTERNET get_session(DWORD access_type) {
         WinHttpHandle& slot = (access_type == WINHTTP_ACCESS_TYPE_NO_PROXY) ? direct_session : auto_session;
         if (!slot) {
-            HINTERNET raw = WinHttpOpen(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) NoraAudio/0.2",
+            HINTERNET raw = WinHttpOpen(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) ShixAudio/0.2",
                 access_type, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC);
             slot.reset(raw, cancel);
             if (slot) WinHttpSetTimeouts(slot, 1800, 2200, 2500, 2500);
@@ -1110,17 +1110,14 @@ OnlineLyricResult query_lrclib(
     return best;
 }
 
-std::wstring merge_bilingual_lrc(std::wstring_view main_lrc, std::wstring_view trans_lrc) {
-    if (trans_lrc.empty() || !has_synced_timestamps(main_lrc) || !has_synced_timestamps(trans_lrc)) {
-        return std::wstring(main_lrc);
-    }
-    // Keep only timestamped substantive translation lines so [offset:] metadata and QQ "//" placeholders never pollute main timing/display
-    std::wstring filtered_trans;
-    filtered_trans.reserve(trans_lrc.size());
+std::wstring filter_synced_lrc_track(std::wstring_view track_lrc) {
+    if (track_lrc.empty() || !has_synced_timestamps(track_lrc)) return {};
+    std::wstring out;
+    out.reserve(track_lrc.size());
     size_t pos = 0;
-    while (pos <= trans_lrc.size()) {
-        const size_t nl = trans_lrc.find(L'\n', pos);
-        auto line = nl == std::wstring_view::npos ? trans_lrc.substr(pos) : trans_lrc.substr(pos, nl - pos);
+    while (pos <= track_lrc.size()) {
+        const size_t nl = track_lrc.find(L'\n', pos);
+        auto line = nl == std::wstring_view::npos ? track_lrc.substr(pos) : track_lrc.substr(pos, nl - pos);
         if (!line.empty() && line.back() == L'\r') line.remove_suffix(1);
         const std::wstring trimmed = trim_ws(line);
         if (trimmed.size() >= 6 && trimmed[0] == L'[' && trimmed[1] >= L'0' && trimmed[1] <= L'9') {
@@ -1140,18 +1137,35 @@ std::wstring merge_bilingual_lrc(std::wstring_view main_lrc, std::wstring_view t
             if (has_ts) {
                 const std::wstring body = trim_ws(std::wstring_view(trimmed).substr(body_pos));
                 if (!body.empty() && body != L"//") {
-                    if (!filtered_trans.empty()) filtered_trans.push_back(L'\n');
-                    filtered_trans.append(trimmed);
+                    if (!out.empty()) out.push_back(L'\n');
+                    out.append(trimmed);
                 }
             }
         }
         if (nl == std::wstring_view::npos) break;
         pos = nl + 1;
     }
-    if (filtered_trans.empty()) return std::wstring(main_lrc);
+    return out;
+}
+
+std::wstring merge_bilingual_lrc(std::wstring_view main_lrc, std::wstring_view trans_lrc, std::wstring_view roma_lrc = {}) {
+    if (!has_synced_timestamps(main_lrc)) {
+        return std::wstring(main_lrc);
+    }
+    // Keep only timestamped substantive romaji/translation lines so [offset:] metadata and "//" placeholders never pollute timing.
+    // Order matches parse_lyrics() cluster convention: orig -> romaji -> translation.
+    const std::wstring filtered_roma = filter_synced_lrc_track(roma_lrc);
+    const std::wstring filtered_trans = filter_synced_lrc_track(trans_lrc);
+    if (filtered_roma.empty() && filtered_trans.empty()) return std::wstring(main_lrc);
     std::wstring merged(main_lrc);
-    if (!merged.empty() && merged.back() != L'\n') merged.push_back(L'\n');
-    merged.append(filtered_trans);
+    if (!filtered_roma.empty()) {
+        if (!merged.empty() && merged.back() != L'\n') merged.push_back(L'\n');
+        merged.append(filtered_roma);
+    }
+    if (!filtered_trans.empty()) {
+        if (!merged.empty() && merged.back() != L'\n') merged.push_back(L'\n');
+        merged.append(filtered_trans);
+    }
     return merged;
 }
 
@@ -1249,7 +1263,7 @@ OnlineLyricResult query_netease(
     const size_t tries = std::min<size_t>(cands.size(), 4);
     for (size_t i = 0; i < tries; ++i) {
         if (should_abort && should_abort()) return best;
-        const std::wstring lpath = L"/api/song/lyric?id=" + std::to_wstring(cands[i].id) + L"&lv=1&tv=1";
+        const std::wstring lpath = L"/api/song/lyric?id=" + std::to_wstring(cands[i].id) + L"&lv=1&tv=1&rv=1";
         const std::string body = http_get_text(L"music.163.com", lpath, true, headers, should_abort);
         JsonValue root;
         if (body.empty() || !parse_json(body, root)) continue;
@@ -1258,8 +1272,10 @@ OnlineLyricResult query_netease(
         if (is_placeholder_lyric(main_lrc) || !has_substantive_lyric_body(main_lrc)) continue;
         const JsonValue* tlrc = root.get("tlyric");
         const std::wstring trans_lrc = tlrc ? utf8_to_wide(tlrc->str_or("lyric")) : std::wstring{};
+        const JsonValue* rlrc = root.get("romalrc");
+        const std::wstring roma_lrc = rlrc ? utf8_to_wide(rlrc->str_or("lyric")) : std::wstring{};
         const bool synced = has_synced_timestamps(main_lrc);
-        std::wstring combined = merge_bilingual_lrc(main_lrc, trans_lrc);
+        std::wstring combined = merge_bilingual_lrc(main_lrc, trans_lrc, roma_lrc);
         if (synced) {
             return {std::move(combined), L"网易云音乐", true};
         }

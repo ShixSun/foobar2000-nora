@@ -194,9 +194,13 @@ Track describe_handle(metadb_handle_ptr handle, size_t index = 0,
         t.album_artist = meta_field(info, "ALBUM ARTIST");
         t.album = meta_field(info, "ALBUM");
         t.year = meta_field(info, "DATE");
+        t.genre = meta_field(info, "GENRE");
+        t.composer = meta_field(info, "COMPOSER");
         t.disc = parse_ascii_disc_tag(info.meta_get("DISCNUMBER", 0));
         t.number = parse_ascii_uint(info.meta_get("TRACKNUMBER", 0), 0);
         t.duration = info.get_length();
+        const t_filesize fs = handle->get_filesize();
+        if (fs != filesize_invalid) t.file_size = static_cast<uint64_t>(fs);
         if (const char* codec = info.info_get("codec")) t.codec = wide_from_utf8(codec);
         if (const char* bps = info.info_get("bitspersample")) t.bits = parse_ascii_uint(bps, 0);
         if (const char* sr = info.info_get("samplerate")) t.rate = parse_ascii_uint(sr, 0);
@@ -329,7 +333,7 @@ LyricBundle discover_local_or_embedded_lyrics(const Track& track, metadb_handle_
         }
     }
     if (!profile_root.empty()) {
-        for (const wchar_t* rel : {L"lyrics", L"cache\\lyrics", L"nora\\lyrics", L"eslyric-data", L"eslyric-data\\lyrics"}) {
+        for (const wchar_t* rel : {L"lyrics", L"cache\\lyrics", L"shix\\lyrics", L"eslyric-data", L"eslyric-data\\lyrics"}) {
             append_folder_candidates(profile_root / rel);
         }
     }
@@ -772,6 +776,7 @@ public:
             state.theme = ThemeId::graphite_silver;
         }
         state.show_lyric_trans = state.amber_options.translated_lyrics;
+        state.show_lyric_romaji = state.amber_options.romaji_lyrics;
         state.reduced_motion = state.system_reduced_motion || state.amber_options.reduce_motion;
         state.lyrics_visible = state.lyrics_visible && state.amber_options.lyrics;
         state.lyrics_panel_progress = state.lyrics_visible ? 1.f : 0.f;
@@ -3347,7 +3352,7 @@ public:
                 ok = pm->playlist_reorder_items(active_pl_index_, order.data(), order.size());
             }
             if (!ok) {
-                state.show_notice(L"当前播放列表无法排序");
+                state.show_notice(ui_text(state, L"当前播放列表无法排序", L"Unable to sort playlist"));
                 break;
             }
             size_t seq = 0;
@@ -3378,7 +3383,7 @@ public:
             break;
         }
         case Command::sort_tracks: {
-            if (index > 4 || active_pl_index_ >= pm->get_playlist_count()) break;
+            if (index >= kTrackSortCount || active_pl_index_ >= pm->get_playlist_count()) break;
             const size_t pl_count = pm->playlist_get_item_count(active_pl_index_);
             if (pl_count < 2) break;
             if (pm->playlist_lock_get_filter_mask(active_pl_index_) & playlist_lock::filter_reorder) {
@@ -3398,14 +3403,63 @@ public:
                         reinterpret_cast<LPWSTR>(out.data()), bytes, nullptr, nullptr, 0) != bytes) return std::string{};
                 return out;
             };
+            auto parse_year_num = [](std::wstring_view raw) -> int {
+                int run = 0;
+                size_t start = 0;
+                for (size_t i = 0; i < raw.size(); ++i) {
+                    if (raw[i] >= L'0' && raw[i] <= L'9') {
+                        if (run == 0) start = i;
+                        if (++run == 4) {
+                            return (raw[start] - L'0') * 1000 + (raw[start + 1] - L'0') * 100 +
+                                   (raw[start + 2] - L'0') * 10 + (raw[start + 3] - L'0');
+                        }
+                    } else {
+                        run = 0;
+                    }
+                }
+                return 0;
+            };
+            auto spec_rank = [](const Track& trk) -> uint64_t {
+                if (trk.rate == 0) return 0;
+                const bool is_dsd = (trk.bits == 1 && trk.rate >= 2822400u);
+                if (is_dsd) return 100000000000ull + static_cast<uint64_t>(trk.rate);
+                return static_cast<uint64_t>(trk.rate) * static_cast<uint64_t>(std::max(1u, trk.bits));
+            };
             struct TrackSortRow {
                 t_size source = 0;
                 std::string title_key;
                 std::string artist_key;
                 std::string album_key;
+                std::string format_key;
+                std::string genre_key;
+                std::string composer_key;
                 unsigned disc = 1;
                 unsigned number = 0;
                 double duration = 0.0;
+                int year = 0;
+                uint64_t spec_score = 0;
+                unsigned bitrate = 0;
+                uint64_t file_size = 0;
+                bool favorite = false;
+            };
+            auto make_row = [&](t_size src_idx, const Track& trk, const std::wstring& fallback_alb, const std::wstring& fallback_yr) {
+                const std::wstring& alb_name = trk.album.empty() ? fallback_alb : trk.album;
+                const std::wstring& yr_str = trk.year.empty() ? fallback_yr : trk.year;
+                return TrackSortRow{
+                    src_idx,
+                    make_sort_key(trk.title),
+                    make_sort_key(trk.credited_artists()),
+                    make_sort_key(alb_name),
+                    make_sort_key(!trk.codec.empty() ? trk.codec : trk.spec),
+                    make_sort_key(trk.genre),
+                    make_sort_key(trk.composer),
+                    trk.disc, trk.number, trk.duration,
+                    parse_year_num(yr_str),
+                    spec_rank(trk),
+                    trk.bitrate,
+                    trk.file_size,
+                    trk.favorite,
+                };
             };
             std::vector<TrackSortRow> rows;
             rows.reserve(pl_count);
@@ -3417,21 +3471,17 @@ public:
                     const auto& alb = state.albums[ref.album_index];
                     const auto& trk = alb.tracks[ref.track_index];
                     seen[ref.source_index] = 1;
-                    rows.push_back({ref.source_index, make_sort_key(trk.title),
-                        make_sort_key(trk.credited_artists()),
-                        make_sort_key(trk.album.empty() ? alb.title : trk.album),
-                        trk.disc, trk.number, trk.duration});
+                    rows.push_back(make_row(ref.source_index, trk, alb.title, alb.year));
                 }
                 for (size_t i = 0; i < pl_count; ++i) {
-                    if (!seen[i]) rows.push_back({i, {}, {}, {}, 1, 0, 0.0});
+                    if (!seen[i]) rows.push_back(TrackSortRow{i});
                 }
             } else {
                 metadb_handle_list items;
                 pm->playlist_get_all_items(active_pl_index_, items);
                 for (size_t i = 0; i < items.get_count(); ++i) {
                     Track trk = items[i].is_valid() ? describe_handle(items[i], i) : Track{};
-                    rows.push_back({i, make_sort_key(trk.title), make_sort_key(trk.credited_artists()),
-                        make_sort_key(trk.album), trk.disc, trk.number, trk.duration});
+                    rows.push_back(make_row(i, trk, {}, {}));
                 }
             }
             if (rows.size() != pl_count) break;
@@ -3446,21 +3496,75 @@ public:
                         if (x.empty() != y.empty()) return x.empty() ? 1 : -1;
                         return x.compare(y);
                     };
-                    if (index == 0) {
-                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return desc ? (c > 0) : (c < 0);
+                    auto cmp_str_dir = [&](const std::string& x, const std::string& y) -> int {
+                        // Missing values always sink to the bottom regardless of sort direction
+                        if (x.empty() != y.empty()) return x.empty() ? 1 : -1;
+                        const int c = x.compare(y);
+                        return desc ? -c : c;
+                    };
+                    auto cmp_num_dir = [&](auto x, auto y) -> int {
+                        if ((x == 0) != (y == 0)) return (x == 0) ? 1 : -1;
+                        if (x == y) return 0;
+                        const int c = x < y ? -1 : 1;
+                        return desc ? -c : c;
+                    };
+                    switch (index) {
+                    case 0:
+                        if (int c = cmp_str_dir(a.title_key, b.title_key); c != 0) return c < 0;
                         if (int c = cmp_str(a.artist_key, b.artist_key); c != 0) return c < 0;
-                    } else if (index == 1) {
-                        if (int c = cmp_str(a.artist_key, b.artist_key); c != 0) return desc ? (c > 0) : (c < 0);
+                        break;
+                    case 1:
+                        if (int c = cmp_str_dir(a.artist_key, b.artist_key); c != 0) return c < 0;
                         if (int c = cmp_str(a.album_key, b.album_key); c != 0) return c < 0;
                         if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
-                    } else if (index == 2) {
-                        if (int c = cmp_str(a.album_key, b.album_key); c != 0) return desc ? (c > 0) : (c < 0);
+                        break;
+                    case 2:
+                        if (int c = cmp_str_dir(a.album_key, b.album_key); c != 0) return c < 0;
                         if (a.disc != b.disc) return a.disc < b.disc;
                         if (a.number != b.number) return a.number < b.number;
                         if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
-                    } else if (index == 3) {
+                        break;
+                    case 3:
                         if (a.duration != b.duration) return desc ? (a.duration > b.duration) : (a.duration < b.duration);
                         if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                        break;
+                    case 5:
+                        if (int c = cmp_num_dir(a.year, b.year); c != 0) return c < 0;
+                        if (int c = cmp_str(a.album_key, b.album_key); c != 0) return c < 0;
+                        break;
+                    case 6:
+                        if (int c = cmp_str_dir(a.format_key, b.format_key); c != 0) return c < 0;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                        break;
+                    case 7:
+                        if (int c = cmp_num_dir(a.spec_score, b.spec_score); c != 0) return c < 0;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                        break;
+                    case 8:
+                        if (int c = cmp_num_dir(a.bitrate, b.bitrate); c != 0) return c < 0;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                        break;
+                    case 9:
+                        if (int c = cmp_num_dir(a.file_size, b.file_size); c != 0) return c < 0;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                        break;
+                    case 10:
+                        if (int c = cmp_str_dir(a.genre_key, b.genre_key); c != 0) return c < 0;
+                        if (int c = cmp_str(a.artist_key, b.artist_key); c != 0) return c < 0;
+                        break;
+                    case 11:
+                        if (int c = cmp_str_dir(a.composer_key, b.composer_key); c != 0) return c < 0;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                        break;
+                    case 12:
+                        if (a.disc != b.disc) return desc ? (a.disc > b.disc) : (a.disc < b.disc);
+                        if (int c = cmp_num_dir(a.number, b.number); c != 0) return c < 0;
+                        if (int c = cmp_str(a.album_key, b.album_key); c != 0) return c < 0;
+                        break;
+                    case 13:
+                        if (a.favorite != b.favorite) return desc ? a.favorite : !a.favorite;
+                        if (int c = cmp_str(a.title_key, b.title_key); c != 0) return c < 0;
+                        break;
                     }
                     return a.source < b.source;
                 });
@@ -3480,6 +3584,8 @@ public:
                 state.show_notice(ui_text(state, L"当前播放列表无法排序", L"Unable to sort playlist"));
                 break;
             }
+            manual_track_order_albums_.clear();
+            clear_sort_on_albums_ = false;
             state.focus_track(-1);
             state.list_scroll = 0.f;
             catalog_dirty_ = true;
@@ -3520,7 +3626,9 @@ public:
         }
         if (target_pl >= pm_->get_playlist_count()) return;
         if (pm_->playlist_lock_get_filter_mask(target_pl) & playlist_lock::filter_add) {
-            state.show_notice(target_pl == active_pl_index_ ? L"当前播放列表已锁定" : L"目标播放列表已锁定");
+            state.show_notice(target_pl == active_pl_index_
+                ? ui_text(state, L"当前播放列表已锁定", L"Playlist is locked")
+                : ui_text(state, L"目标播放列表已锁定", L"Target playlist is locked"));
             return;
         }
         GUID target_guid = pm5_->playlist_get_guid(target_pl);

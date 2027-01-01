@@ -8,7 +8,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(
-    r'#define NORA_NATIVE_VERSION "([^"]+)"',
+    r'#define SHIX_NATIVE_VERSION "([^"]+)"',
     (ROOT / "version.h").read_text(encoding="utf-8"),
 )[1]
 

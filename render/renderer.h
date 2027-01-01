@@ -400,7 +400,7 @@ private:
         uint64_t revision = 0;
         float width = 0.f, font = 0.f, step = 0.f, total = 0.f;
         int active = -1;
-        bool immersive = false, translated = false;
+        bool immersive = false, translated = false, romaji = false;
     } dashboard_lyric_layout_;
     struct ActiveLyricSweep {
         ComPtr<IDWriteTextLayout> layout;

@@ -13,23 +13,23 @@
 #include <memory>
 
 DECLARE_COMPONENT_VERSION(
-    "Nora for foobar2000",
-    NORA_NATIVE_VERSION,
-    "Native x64 Nora music panel for foobar2000.\n"
+    "foobar2000-shix",
+    SHIX_NATIVE_VERSION,
+    "Native x64 Shix music panel for foobar2000.\n"
     "D3D11, DXGI, Direct2D 1.1, DirectWrite, WIC and libwebp.\n"
     "Columns UI and Default UI.");
-VALIDATE_COMPONENT_FILENAME("foo_uie_nora.dll");
+VALIDATE_COMPONENT_FILENAME("foo_uie_shix.dll");
 
 namespace {
 
-// Fresh unique GUIDs for Nora for foobar2000
+// Fresh unique GUIDs for foobar2000-shix
 const GUID kPanelGuid = {0x815ca598, 0x4616, 0x45e5, {0x9e, 0x04, 0x2d, 0x86, 0x34, 0xe0, 0x4c, 0xd1}};
 const GUID kMenuGuid = {0x1c5257ac, 0xe88c, 0x4c1f, {0xb4, 0x99, 0x21, 0xe0, 0x81, 0xb3, 0xc0, 0x1e}};
 
 class CuiAmberPanel : public uie::window, private cui::colours::common_callback {
 public:
     const GUID& get_extension_guid() const override { return kPanelGuid; }
-    void get_name(pfc::string_base& out) const override { out = "Nora"; }
+    void get_name(pfc::string_base& out) const override { out = "Shix"; }
     void get_category(pfc::string_base& out) const override { out = "Panels"; }
     unsigned get_type() const override { return uie::type_panel; }
     bool is_available(const uie::window_host_ptr&) const override { return true; }
@@ -291,7 +291,7 @@ class DuiAmberElement : public ui_element {
 public:
     GUID get_guid() override { return kPanelGuid; }
     GUID get_subclass() override { return ui_element_subclass_utility; }
-    void get_name(pfc::string_base& out) override { out = "Nora"; }
+    void get_name(pfc::string_base& out) override { out = "Shix"; }
 
     ui_element_instance_ptr instantiate(
         HWND parent,
@@ -306,7 +306,7 @@ public:
 
     ui_element_children_enumerator_ptr enumerate_children(ui_element_config::ptr) override { return nullptr; }
     bool get_description(pfc::string_base& out) override {
-        out = "Nora for foobar2000 native optical glass music panel";
+        out = "foobar2000-shix native optical glass music panel";
         return true;
     }
 };
@@ -344,9 +344,9 @@ class ViewAmberMenu : public mainmenu_commands {
 public:
     uint32_t get_command_count() override { return 1; }
     GUID get_command(uint32_t) override { return kMenuGuid; }
-    void get_name(uint32_t, pfc::string_base& out) override { out = "Nora"; }
+    void get_name(uint32_t, pfc::string_base& out) override { out = "Shix"; }
     bool get_description(uint32_t, pfc::string_base& out) override {
-        out = "Open Nora for foobar2000";
+        out = "Open foobar2000-shix";
         return true;
     }
     GUID get_parent() override { return mainmenu_groups::view; }
@@ -425,16 +425,16 @@ mainmenu_commands_factory_t<ViewAmberMenu> g_view_menu_factory;
 class AmberLifecycle : public initquit {
 public:
     void on_init() override {
-        console::print("Nora for foobar2000 " NORA_NATIVE_VERSION " native x64 panel registered");
+        console::print("foobar2000-shix " SHIX_NATIVE_VERSION " native x64 panel registered");
         try {
             pfc::string8 local;
             if (!filesystem::g_get_native_path(core_api::get_profile_path(), local)) return;
-            auto dir = std::filesystem::path(reinterpret_cast<const char8_t*>(local.c_str())) / "nora-native";
+            auto dir = std::filesystem::path(reinterpret_cast<const char8_t*>(local.c_str())) / "shix-native";
             std::filesystem::create_directories(dir);
             std::ofstream out(dir / "component-status.json", std::ios::binary | std::ios::trunc);
-            out << "{\"version\":\"" NORA_NATIVE_VERSION "\",\"architecture\":\"x64\",\"cui\":true,\"dui\":true}\n";
+            out << "{\"version\":\"" SHIX_NATIVE_VERSION "\",\"architecture\":\"x64\",\"cui\":true,\"dui\":true}\n";
         } catch (const std::exception& err) {
-            console::print((std::string("Nora init error ") + err.what()).c_str());
+            console::print((std::string("Shix init error ") + err.what()).c_str());
         }
     }
 

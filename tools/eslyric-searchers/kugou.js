@@ -1,7 +1,7 @@
 export function getConfig(cfg) {
     cfg.name = "酷狗音乐";
     cfg.version = "2.1";
-    cfg.author = "Nora";
+    cfg.author = "Shix";
     cfg.useRawMeta = false;
 }
 

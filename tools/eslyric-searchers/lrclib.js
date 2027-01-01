@@ -1,7 +1,7 @@
 export function getConfig(cfg) {
     cfg.name = "LRCLIB";
     cfg.version = "2.1";
-    cfg.author = "Nora";
+    cfg.author = "Shix";
     cfg.useRawMeta = false;
 }
 
@@ -93,7 +93,7 @@ export function getLyrics(meta, man) {
     const seen = {};
     const items = [];
     const headers = {
-        "User-Agent": "NoraAudio/0.2 (https://github.com/ShixSun/foobar2000-nora)"
+        "User-Agent": "ShixAudio/1.3 (https://github.com/ShixSun/foobar2000-shix)"
     };
 
     let hostFailed = false;

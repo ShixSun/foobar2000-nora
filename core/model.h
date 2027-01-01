@@ -191,9 +191,12 @@ struct Track {
     std::wstring album_artist;
     std::wstring album;
     std::wstring year;
+    std::wstring genre;
+    std::wstring composer;
     std::wstring codec;
     std::wstring spec;
     std::wstring path;
+    uint64_t file_size = 0;
     uint32_t subsong = 0;
     unsigned bits = 0;
     unsigned rate = 0;
@@ -364,6 +367,7 @@ struct AmberOptions {
     bool reduce_motion = false;
     int vu_reference = -12;
     UiLanguage language = UiLanguage::auto_detect;
+    bool romaji_lyrics = true;
     bool operator==(const AmberOptions&) const = default;
 };
 
@@ -551,14 +555,30 @@ enum class Command : uint16_t {
     sort_tracks,
     list_columns_menu,
     toggle_list_column,
+    list_header_sort,
+    toggle_lyric_romaji,
 };
 
-constexpr uint8_t kListColAlbum    = 1u << 0;
-constexpr uint8_t kListColFormat   = 1u << 1;
-constexpr uint8_t kListColFavorite = 1u << 2;
-constexpr uint8_t kListColDuration = 1u << 3;
-constexpr uint8_t kListColYear     = 1u << 4;
-constexpr uint8_t kListColAll      = kListColAlbum | kListColFormat | kListColFavorite | kListColDuration | kListColYear;
+constexpr uint16_t kListColAlbum      = 1u << 0;
+constexpr uint16_t kListColFormat     = 1u << 1;
+constexpr uint16_t kListColFavorite   = 1u << 2;
+constexpr uint16_t kListColDuration   = 1u << 3;
+constexpr uint16_t kListColYear       = 1u << 4;
+constexpr uint16_t kListColArtist     = 1u << 5;
+constexpr uint16_t kListColGenre      = 1u << 6;
+constexpr uint16_t kListColComposer   = 1u << 7;
+constexpr uint16_t kListColTrackNo    = 1u << 8;
+constexpr uint16_t kListColSampleSpec = 1u << 9;
+constexpr uint16_t kListColBitrate    = 1u << 10;
+constexpr uint16_t kListColFileSize   = 1u << 11;
+constexpr uint16_t kListColCover      = 1u << 12;
+constexpr uint16_t kListColDefault    = kListColArtist | kListColAlbum | kListColFormat | kListColFavorite | kListColDuration;
+constexpr uint16_t kListColAll        = kListColAlbum | kListColFormat | kListColFavorite | kListColDuration |
+                                        kListColYear | kListColArtist | kListColGenre | kListColComposer |
+                                        kListColTrackNo | kListColSampleSpec | kListColBitrate | kListColFileSize |
+                                        kListColCover;
+constexpr size_t   kListColCount      = 13;
+constexpr size_t   kTrackSortCount    = 14;
 
 enum class ScrollTarget : uint8_t {
     none = 0,
@@ -976,6 +996,7 @@ struct State {
     std::vector<RecentTrack> recent_tracks;
     double user_lyric_offset = 0.0;
     bool show_lyric_trans = true;
+    bool show_lyric_romaji = true;
     float lyric_font_size = 38.f;
     float focus_lyric_font_size = 38.f;
     std::wstring lyric_font_family;
@@ -1007,7 +1028,7 @@ struct State {
     int selected_fav_index = -1;
     int active_sort_mode = -1;
     bool active_sort_desc = false;
-    uint8_t list_columns = kListColAll;
+    uint16_t list_columns = kListColDefault;
     ScrollTarget active_scrollbar = ScrollTarget::none;
 
     size_t detail_album_index = 0;

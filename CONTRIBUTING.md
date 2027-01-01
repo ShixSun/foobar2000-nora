@@ -13,7 +13,7 @@ python -B -X utf8 tools/build.py
 python -B -X utf8 tools/check-native.py
 ```
 
-Outputs are written to `dist/Nora-for-foobar2000-<version>.fb2k-component` and `dist/nora_native_preview.exe`.
+Outputs are written to `dist/foobar2000-shix-<version>.fb2k-component` and `dist/shix_native_preview.exe`.
 
 ## Isolated Host Checks
 

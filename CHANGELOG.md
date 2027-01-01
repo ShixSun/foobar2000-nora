@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Renamed the project, component, and packages to `foobar2000-shix` (`foo_uie_shix.dll`, `foobar2000-shix-1.3.0.fb2k-component`, `foobar2000-shix.zip`, panel name `Shix`, state folder `shix-native`)
+- Expanded List Mode to 13 customizable columns (`Cover`, `Artist`, `Album`, `Genre`, `Composer`, `Track`, `Format`, `Spec`, `Bitrate`, `Size`, `Favorite`, `Duration`, `Year`) with balanced defaults (`Artist`, `Album`, `Format`, `Favorite`, `Duration`) and clickable column header ascending/descending sorting
+- Added Romaji lyric support (NetEase `romalrc` parsing, dual-line Kana/Romaji auto-detection, independent toggle in menu and preferences) and a non-intrusive floating lyric timing offset control (`Alt+[`, `Alt+]`, `Alt+\`, or `[`, `]`, `\` in immersive lyrics)
+- Completed full English UI localization audit across menus, status notices, preferences, and popovers
+- Enhanced crystal-clear Liquid Glass translucency, redesigned CoverFlow floating circular glass navigation buttons, and redrew the five top-right header icons on half-pixel centers inside the dual-layer glass capsule and circular discs
+- Improved multi-display responsive layout adaptation from 320px narrow windows and 1000x700 / 1280x720 scaled screens up to 2K, 4K, and 3440x1440 ultrawide monitors
+
 ## 1.2.0
 
 - Added borderless editorial List Mode for flat playlist browsing with customizable columns (Album, Format, Favorite, Duration, Year via header right-click or sort menu), track-level sorting, multi-select, drag reordering, cross-playlist drag-and-drop, and startup view persistence

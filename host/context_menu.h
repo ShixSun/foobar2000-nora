@@ -156,7 +156,7 @@ constexpr UINT kFineEarlier = 901;
 constexpr UINT kFineLater = 902;
 constexpr UINT kFontReset = 903;
 constexpr UINT default_font = 1000;
-static_assert(static_cast<UINT>(Command::search_filter) < kFineEarlier,
+static_assert(static_cast<UINT>(Command::toggle_lyric_romaji) < kFineEarlier,
               "Command enum values must stay below lyric_menu custom command IDs");
 
 inline HMENU create(const State& state, bool real_host, const std::vector<std::wstring>& fonts) {
@@ -178,6 +178,7 @@ inline HMENU create(const State& state, bool real_host, const std::vector<std::w
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 
     item(menu, Command::toggle_lyric_trans, ui_text(en, L"双语译文", L"Translations"), state.show_lyric_trans ? MF_CHECKED : 0);
+    item(menu, Command::toggle_lyric_romaji, ui_text(en, L"罗马音", L"Romaji"), state.show_lyric_romaji ? MF_CHECKED : 0);
     if (HMENU size_menu = CreatePopupMenu()) {
         const float cur_sz = state.amber_focus_lyrics ? state.focus_lyric_font_size : state.lyric_font_size;
         const float max_sz = state.amber_focus_lyrics ? 60.f : 52.f;
@@ -298,7 +299,14 @@ inline void show(Host& host, HWND parent, POINT anchor, State& state, std::weak_
         host.save_settings(state);
         state.show_notice(state.show_lyric_trans
             ? ui_text(state, L"已显示双语译文", L"Translations shown")
-            : ui_text(state, L"仅显示原文歌词", L"Original lyrics only"), 1.6);
+            : ui_text(state, L"已隐藏双语译文", L"Translations hidden"), 1.6);
+        break;
+    case Command::toggle_lyric_romaji:
+        state.amber_options.romaji_lyrics = state.show_lyric_romaji = !state.show_lyric_romaji;
+        host.save_settings(state);
+        state.show_notice(state.show_lyric_romaji
+            ? ui_text(state, L"已显示罗马音", L"Romaji shown")
+            : ui_text(state, L"已隐藏罗马音", L"Romaji hidden"), 1.6);
         break;
     case Command::lyric_font_larger:
     case Command::lyric_font_smaller: {

@@ -16,7 +16,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 DEPS = ROOT / ".deps"
 DOWNLOADS = DEPS / "downloads"
-HEADERS = {"User-Agent": "NoraNativeBuild/0.2"}
+HEADERS = {"User-Agent": "ShixNativeBuild/0.2"}
 
 
 def is_complete(marker: Path, expected_sha: str) -> bool:

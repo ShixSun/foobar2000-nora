@@ -2175,7 +2175,26 @@ std::vector<LyricLine> parse_lrc(std::wstring_view text, bool* out_synced) {
             merged.end_time = entries[group[0]].end_time;
             if (count == 2) {
                 if (entries[group[1]].text != L"//") {
-                    merged.trans = std::move(entries[group[1]].text);
+                    auto has_kana = [](std::wstring_view s) {
+                        for (wchar_t ch : s) {
+                            if ((ch >= 0x3040 && ch <= 0x309F) || (ch >= 0x30A0 && ch <= 0x30FF)) return true;
+                        }
+                        return false;
+                    };
+                    auto is_latin_reading = [](std::wstring_view s) {
+                        bool has_alpha = false;
+                        for (wchar_t ch : s) {
+                            if ((ch >= 0x3040 && ch <= 0x30FF) || (ch >= 0x4E00 && ch <= 0x9FFF) ||
+                                (ch >= 0xAC00 && ch <= 0xD7AF)) return false;
+                            if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z')) has_alpha = true;
+                        }
+                        return has_alpha;
+                    };
+                    if (has_kana(merged.orig) && is_latin_reading(entries[group[1]].text)) {
+                        merged.romaji = std::move(entries[group[1]].text);
+                    } else {
+                        merged.trans = std::move(entries[group[1]].text);
+                    }
                 }
             } else {
                 if (entries[group[1]].text != L"//") merged.romaji = std::move(entries[group[1]].text);
@@ -3386,7 +3405,7 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     const float body_height = std::max(0.f, dock_y);
     const float full_height = floating_dock ? layout.height : body_height;
     const bool can_right = layout.width >= 1050.f && body_height >= 300.f;
-    const float expanded_left = layout.width >= 1180.f ? 214.f : 192.f;
+    const float expanded_left = layout.width >= 1920.f ? 228.f : (layout.width >= 1180.f ? 214.f : 192.f);
     float left_width = 60.f;
     if (rail_narrow) {
         layout.rail = true;
@@ -3483,13 +3502,13 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
         float right_cursor = layout.main_header.right();
         if (can_right && !show_right_panel && !layout.lyrics_show_btn.empty()) {
             // Reserve space + subtle divider gap before the fixed right-corner lyrics expand button
-            right_cursor = std::min(right_cursor, layout.lyrics_show_btn.x - 24.f);
+            right_cursor = std::min(right_cursor, layout.lyrics_show_btn.x - 20.f);
         }
         if (!tracks_view && !state.favorites_view) {
             const float seg_h = compact_dock ? 30.f : 34.f;
             const float seg_y = std::round(layout.main_header.cy() - seg_h * .5f);
-            const float pad_in = 3.f;
-            const float seg_w = compact_dock ? 32.f : 38.f;
+            const float pad_in = compact_dock ? 3.f : 3.5f;
+            const float seg_w = compact_dock ? 31.f : 36.f;
             const float tab_gap = 2.f;
             const float three_w = pad_in * 2.f + seg_w * 3.f + tab_gap * 2.f;
             const float util_sz = seg_h;
@@ -3508,11 +3527,14 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
                 else layout.view_overview = layout.view_tabs;
             }
             if (!layout.view_tabs.empty()) {
-                const float sep_gap = (layout.view_tabs.w > util_sz + 4.f) ? 10.f : 8.f;
+                const float sep_gap = (layout.view_tabs.w > util_sz + 4.f)
+                    ? (compact_dock ? 8.f : 10.f)
+                    : 7.f;
+                const float util_gap = compact_dock ? 6.f : 7.f;
                 float next_x = layout.view_tabs.x - sep_gap - util_sz;
                 if ((wall || list_mode) && !state.albums.empty() && next_x >= layout.main_header.x + 84.f) {
                     layout.wall_sort_btn = {next_x, util_y, util_sz, util_sz};
-                    next_x -= (util_sz + 8.f);
+                    next_x -= (util_sz + util_gap);
                 }
                 if (next_x >= layout.main_header.x + 84.f) {
                     layout.wall_import_btn = {next_x, util_y, util_sz, util_sz};
@@ -3546,7 +3568,7 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     layout.overview = wall ? wall_content : Rect{};
     layout.overview_gap = wall_content.w >= 540.f ? 22.f : 14.f;
     layout.overview_columns = wall_content.w >= 540.f
-        ? std::max(2, std::min(5, static_cast<int>((wall_content.w + layout.overview_gap) / 216.f)))
+        ? std::max(2, std::min(9, static_cast<int>((wall_content.w + layout.overview_gap) / 216.f)))
         : std::max(2, std::min(3, static_cast<int>((wall_content.w + layout.overview_gap) / 156.f)));
     layout.overview_step = std::max(0.f, (wall_content.w - (layout.overview_columns - 1) * layout.overview_gap) / layout.overview_columns);
     if (state.favorites_view) {
@@ -3576,9 +3598,10 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     } else if (tracks_view) {
         const bool wide_detail = content.w >= 460.f;
         const bool short_detail = stage_content.h < (wide_detail ? 440.f : 350.f);
-        const float detail_left = content.x;
-        const float detail_right = content.right();
-        const float detail_w = std::max(120.f, detail_right - detail_left);
+        const float max_detail_w = 1480.f;
+        const float detail_w = std::max(120.f, std::min(content.w, max_detail_w));
+        const float detail_left = content.x + std::round((content.w - detail_w) * .5f);
+        const float detail_right = detail_left + detail_w;
         const bool flagship_hero = detail_w >= 640.f && !short_detail && stage_content.h >= 420.f;
         layout.detail_split = false;
         layout.detail_mode_bar = {};
@@ -3719,7 +3742,7 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             const float act_h = 34.f;
             const float dots_pad = 34.f;
             const float total_below = caption_gap + caption_h + act_gap + act_h + dots_pad;
-            const float size = std::round(std::min({456.f, cf.w * .47f, cf.h * .615f, cf.h - total_below}));
+            const float size = std::round(std::min({520.f, cf.w * .47f, cf.h * .615f, cf.h - total_below}));
             const float group_h = size + total_below;
             const float y = cf.y + std::max(4.f, (cf.h - group_h) * .36f);
             layout.cover_stage = {cf.x, y, cf.w, size};
@@ -3735,11 +3758,13 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
             layout.tracks_expand = {layout.gallery_play.right() + act_sep, act_y, tracks_w, act_h};
             layout.track_toggle = {};
             layout.gallery_now_playing = {};
-            const float arrow_inset = std::min(22.f, std::max(18.f, header_pad * .76f));
-            constexpr float arrow_w = 36.f;
-            constexpr float arrow_h = 60.f;
-            layout.album_prev = {layout.main_panel.x + arrow_inset, layout.gallery_art.cy() - arrow_h * .5f, arrow_w, arrow_h};
-            layout.album_next = {layout.main_panel.right() - arrow_inset - arrow_w, layout.gallery_art.cy() - arrow_h * .5f, arrow_w, arrow_h};
+            const float arrow_inset = std::min(24.f, std::max(18.f, header_pad * .82f));
+            constexpr float arrow_sz = 40.f;
+            const float max_arrow_reach = std::max(440.f, size * 1.48f);
+            const float prev_x = std::max(layout.main_panel.x + arrow_inset, std::round(cf.cx() - max_arrow_reach - arrow_sz));
+            const float next_x = std::min(layout.main_panel.right() - arrow_inset - arrow_sz, std::round(cf.cx() + max_arrow_reach));
+            layout.album_prev = {prev_x, std::round(layout.gallery_art.cy() - arrow_sz * .5f), arrow_sz, arrow_sz};
+            layout.album_next = {next_x, std::round(layout.gallery_art.cy() - arrow_sz * .5f), arrow_sz, arrow_sz};
         } else {
             const float caption_h = 68.f;
             const float gap = 18.f;
@@ -3833,7 +3858,15 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
     } else if (dock_fits_middle) {
         const float max_dock = 720.f;
         const float inner_pad = span_w >= 820.f ? 28.f : (span_w >= 740.f ? 14.f : 6.f);
-        dock_w = std::min(std::max(0.f, span_w - inner_pad * 2.f), max_dock);
+        float target_w = std::min(std::max(0.f, span_w - inner_pad * 2.f), max_dock);
+        // Reserve clean inline room for the bottom-right locate button on 1000..1300px windows (e.g. 1080p@150%)
+        const float loc_sz_est = compact_dock ? 34.f : 38.f;
+        const float loc_mr_est = compact_dock ? 8.f : 14.f;
+        const float inline_cap = span_w - 2.f * (loc_sz_est + loc_mr_est + 14.f);
+        if (inline_cap >= 640.f && inline_cap < target_w) {
+            target_w = std::floor(inline_cap);
+        }
+        dock_w = target_w;
         dock_x = span_x + std::round((span_w - dock_w) * .5f);
     } else if (floating_dock && span_w > 660.f) {
         const float max_dock = 720.f;
@@ -3996,22 +4029,26 @@ AmberLayout compute_amber_layout(float width, float height, const State& state) 
         layout.dock_settings = {};
         layout.stage_art = {};
         if (layout.width >= 900.f && body_height >= 400.f) {
-            const float left = layout.width * .43f;
+            // Keep 2-column immersive lyrics centered within a comfortable max width on 2K/4K/ultrawide displays
+            const float stage_w = std::min(layout.width, 1680.f);
+            const float stage_x = std::round((layout.width - stage_w) * .5f);
+            const float left = stage_w * .43f;
             const bool show_spec = state.amber_options.spectrum && body_height >= 540.f;
             const float extra_h = show_spec ? 132.f : 0.f;
-            const float size = std::min({404.f, left - 68.f, body_height - 168.f - extra_h});
+            const float art_cap = body_height >= 860.f ? 460.f : 404.f;
+            const float size = std::min({art_cap, left - 68.f, body_height - 168.f - extra_h});
             const float meta_h = 74.f;
             const float group_h = size + 24.f + meta_h + extra_h;
             const float top_y = std::max(54.f, body_height * .485f - group_h * .5f);
-            layout.stage_art = {(left - size) * .5f, top_y, size, size};
+            layout.stage_art = {stage_x + (left - size) * .5f, top_y, size, size};
             layout.stage_meta = {layout.stage_art.x, layout.stage_art.bottom() + 24.f, size, meta_h};
             if (show_spec) {
                 const float spec_w = std::min(left - 44.f, size + 56.f);
                 layout.meter_panel = layout.spectrum_panel = layout.spectrum_plot = {
-                    (left - spec_w) * .5f, layout.stage_meta.bottom() + 18.f, spec_w, 98.f};
+                    stage_x + (left - spec_w) * .5f, layout.stage_meta.bottom() + 18.f, spec_w, 98.f};
                 layout.meter_face = {};
             }
-            layout.lyrics_stage = {left + 40.f, 44.f, layout.width - left - 84.f, std::max(120.f, body_height - 68.f)};
+            layout.lyrics_stage = {stage_x + left + 40.f, 44.f, stage_w - left - 84.f, std::max(120.f, body_height - 68.f)};
         }
     }
     const float active_lyric_sz = focus_lyrics ? state.focus_lyric_font_size : state.lyric_font_size;
@@ -4932,7 +4969,8 @@ void State::albums_changed() {
 }
 
 float amber_overview_row_height(const AmberLayout& layout) {
-    return std::clamp(std::min(layout.overview_step, layout.overview.h * .50f), 124.f, 264.f) + 64.f;
+    const float min_art = std::min(124.f, std::max(84.f, layout.overview_step));
+    return std::clamp(std::min(layout.overview_step, std::max(min_art, layout.overview.h * .50f)), min_art, 264.f) + 64.f;
 }
 
 float amber_overview_max_scroll(const AmberLayout& layout, size_t album_count) {

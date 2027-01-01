@@ -1,4 +1,4 @@
-"""Build Nora for foobar2000 native x64 component, preview executable, and test binaries with MSVC."""
+"""Build foobar2000-shix native x64 component, preview executable, and test binaries with MSVC."""
 
 from __future__ import annotations
 
@@ -382,14 +382,14 @@ def main() -> None:
         "/INCREMENTAL:NO",
     ]
     link_sig = hashlib.sha256("\n".join(common + system).encode("utf-8")).hexdigest()[:16]
-    preview_exe = DIST / "nora_native_preview.exe"
+    preview_exe = DIST / "shix_native_preview.exe"
     preview_inputs = [*core, *render, *preview_host_objs, *preview_main_objs, webp_library]
     if not output_is_fresh(preview_exe, preview_inputs, args.rebuild, flavor, link_sig):
         run(
             [
                 linker,
                 *common,
-                "/PDB:" + str(BUILD / "nora_native_preview.pdb"),
+                "/PDB:" + str(BUILD / "shix_native_preview.pdb"),
                 "/OUT:" + str(preview_exe),
                 *map(str, core + render + preview_host_objs + preview_main_objs),
                 str(webp_library),
@@ -495,7 +495,7 @@ def main() -> None:
         args.rebuild,
         debug=args.debug,
     )
-    dll = DIST / "foo_uie_nora.dll"
+    dll = DIST / "foo_uie_shix.dll"
     shared = SDK / "foobar2000/shared/shared-x64.lib"
     dll_inputs = [*core, *render, *component_own, *component_sdk, *(Path(p) for p in libraries), shared]
     if not output_is_fresh(dll, dll_inputs, args.rebuild, flavor, link_sig):
@@ -504,8 +504,8 @@ def main() -> None:
                 linker,
                 *common,
                 "/DLL",
-                "/PDB:" + str(BUILD / "foo_uie_nora.pdb"),
-                "/IMPLIB:" + str(BUILD / "foo_uie_nora.lib"),
+                "/PDB:" + str(BUILD / "foo_uie_shix.pdb"),
+                "/IMPLIB:" + str(BUILD / "foo_uie_shix.lib"),
                 "/OUT:" + str(dll),
                 *map(str, core + render + component_own + component_sdk),
                 *libraries,
@@ -532,7 +532,7 @@ def main() -> None:
         checks_component_objs = [
             obj for src, obj in zip(component_sources, component_own) if src.name != "component.cpp"
         ]
-        checks_dll = BUILD / "foo_nora_checks.dll"
+        checks_dll = BUILD / "foo_shix_checks.dll"
         checks_inputs = [*core, *render, *checks_component_objs, *host_checks, *component_sdk, *(Path(p) for p in libraries), shared]
         if not output_is_fresh(checks_dll, checks_inputs, args.rebuild, flavor, link_sig):
             run(
@@ -540,8 +540,8 @@ def main() -> None:
                     linker,
                     *common,
                     "/DLL",
-                    "/PDB:" + str(BUILD / "foo_nora_checks.pdb"),
-                    "/IMPLIB:" + str(BUILD / "foo_nora_checks.lib"),
+                    "/PDB:" + str(BUILD / "foo_shix_checks.pdb"),
+                    "/IMPLIB:" + str(BUILD / "foo_shix_checks.lib"),
                     "/OUT:" + str(checks_dll),
                     *map(str, core + render + checks_component_objs + host_checks + component_sdk),
                     *libraries,
@@ -560,8 +560,8 @@ def main() -> None:
         print("Debug build complete; skipping release package and build-manifest.json update.", flush=True)
         return
 
-    package = DIST / f"Nora-for-foobar2000-{VERSION}.fb2k-component"
-    for old_pkg in DIST.glob("Nora-for-foobar2000-*.fb2k-component"):
+    package = DIST / f"foobar2000-shix-{VERSION}.fb2k-component"
+    for old_pkg in DIST.glob("foobar2000-shix-*.fb2k-component"):
         if old_pkg != package:
             old_pkg.unlink(missing_ok=True)
     notice_sections = [

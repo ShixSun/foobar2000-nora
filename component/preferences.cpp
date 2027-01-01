@@ -21,6 +21,7 @@ enum : int {
     kPlaybackOrder,
     kLyrics,
     kTranslations,
+    kRomaji,
     kLyricSize,
     kFocusLyricSize,
     kSpectrum,
@@ -49,7 +50,7 @@ HFONT create_native_ui_font(UINT dpi) {
         DEFAULT_PITCH, L"Segoe UI");
 }
 
-constexpr wchar_t kPreferencesClassName[] = L"NoraNativePreferencesPage";
+constexpr wchar_t kPreferencesClassName[] = L"ShixNativePreferencesPage";
 bool g_preferences_class_registered = false;
 
 class AmberPreferencesInstance : public preferences_page_instance {
@@ -71,14 +72,14 @@ public:
             wc.hbrBackground = nullptr;
             wc.lpszClassName = kPreferencesClassName;
             if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) g_preferences_class_registered = true;
-            else throw std::runtime_error("Unable to register Nora preferences window");
+            else throw std::runtime_error("Unable to register Shix preferences window");
         }
         parent_ = parent;
         baseline_ = amber::preferences::amber_options();
         hwnd_ = CreateWindowExW(WS_EX_CONTROLPARENT, kPreferencesClassName, L"",
                                 WS_CHILD | WS_VISIBLE,
                                 0, 0, 1, 1, parent, nullptr, instance, this);
-        if (!hwnd_) throw std::runtime_error("Unable to create Nora preferences window");
+        if (!hwnd_) throw std::runtime_error("Unable to create Shix preferences window");
     }
 
     HWND get_wnd() override { return hwnd_; }
@@ -228,7 +229,8 @@ private:
 
         SetWindowTextW(grp_lyrics_, ui_text(en, L"歌词", L"Lyrics"));
         SetWindowTextW(chk_lyrics_, ui_text(en, L"显示歌词", L"Show Lyrics"));
-        SetWindowTextW(chk_trans_, ui_text(en, L"双语歌词", L"Translations"));
+        SetWindowTextW(chk_trans_, ui_text(en, L"双语译文", L"Translations"));
+        SetWindowTextW(chk_romaji_, ui_text(en, L"罗马音", L"Romaji"));
         SetWindowTextW(lbl_lyric_sz_, ui_text(en, L"侧栏字号", L"Sidebar Size"));
         SetWindowTextW(lbl_focus_sz_, ui_text(en, L"沉浸字号", L"Stage Size"));
 
@@ -280,7 +282,8 @@ private:
 
         grp_lyrics_ = add_group(ui_text(en, L"歌词", L"Lyrics"));
         chk_lyrics_ = add_check(kLyrics, ui_text(en, L"显示歌词", L"Show Lyrics"));
-        chk_trans_ = add_check(kTranslations, ui_text(en, L"双语歌词", L"Translations"));
+        chk_trans_ = add_check(kTranslations, ui_text(en, L"双语译文", L"Translations"));
+        chk_romaji_ = add_check(kRomaji, ui_text(en, L"罗马音", L"Romaji"));
         lbl_lyric_sz_ = add_label(ui_text(en, L"侧栏字号", L"Sidebar Size"));
         lyric_size_ = add_combo(kLyricSize);
         lbl_focus_sz_ = add_label(ui_text(en, L"沉浸字号", L"Stage Size"));
@@ -354,7 +357,7 @@ private:
         RedrawWindow(hwnd_, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
 
         return theme_ && lang_ && view_ && order_ && reference_ && lyric_size_ && focus_lyric_size_ &&
-               chk_lyrics_ && chk_trans_ && chk_spectrum_ && chk_waveform_ && chk_reduced_;
+               chk_lyrics_ && chk_trans_ && chk_romaji_ && chk_spectrum_ && chk_waveform_ && chk_reduced_;
     }
 
     void on_command(WORD id, WORD notification) {
@@ -371,7 +374,7 @@ private:
             return;
         }
         if (notification == BN_CLICKED &&
-            (id == kLyrics || id == kTranslations || id == kSpectrum || id == kWaveform || id == kReducedMotion)) {
+            (id == kLyrics || id == kTranslations || id == kRomaji || id == kSpectrum || id == kWaveform || id == kReducedMotion)) {
             if (callback_.is_valid()) callback_->on_state_changed();
         }
     }
@@ -404,7 +407,7 @@ private:
         const int combo_h = px(23.f);
         const int chk_h = px(20.f);
         const int grp_gap = px(12.f);
-        const int lbl_w = px(88.f);
+        const int lbl_w = px(102.f);
         const int inner_w = gw - pad_x * 2;
         const int combo_x = mx + pad_x + lbl_w + px(8.f);
         const int combo_w = std::clamp(inner_w - lbl_w - px(8.f), px(140.f), px(240.f));
@@ -425,20 +428,24 @@ private:
         }
         y += g1_h + grp_gap;
 
-        // Group 2: 歌词
+        // Group 2: Lyrics
         const int g2_h = top_pad + row_h * 2 + bot_pad - px(4.f);
         place(grp_lyrics_, mx, y, gw, g2_h);
         const int half_w = inner_w / 2;
         const int r2_0 = y + top_pad;
-        place(chk_lyrics_, mx + pad_x, r2_0 + px(1.f), half_w - px(8.f), chk_h);
-        place(chk_trans_, mx + pad_x + half_w, r2_0 + px(1.f), half_w - px(8.f), chk_h);
+        const int l1_w = std::max(px(92.f), (inner_w * 34) / 100);
+        const int l2_w = std::max(px(92.f), (inner_w * 34) / 100);
+        const int l3_w = std::max(px(72.f), inner_w - l1_w - l2_w);
+        place(chk_lyrics_, mx + pad_x, r2_0 + px(1.f), l1_w - px(4.f), chk_h);
+        place(chk_trans_, mx + pad_x + l1_w, r2_0 + px(1.f), l2_w - px(4.f), chk_h);
+        place(chk_romaji_, mx + pad_x + l1_w + l2_w, r2_0 + px(1.f), l3_w, chk_h);
 
         const int r2_1 = r2_0 + row_h;
         const int sz_gap = px(4.f);
         const int col_gap = px(8.f);
-        const int col_avail = std::max(px(90.f), half_w - col_gap);
-        const int sz_lbl_w = std::min(px(60.f), std::max(px(46.f), col_avail - px(56.f)));
-        const int sz_cb_w = std::clamp(col_avail - sz_lbl_w - sz_gap, px(52.f), px(110.f));
+        const int col_avail = std::max(px(110.f), half_w - col_gap);
+        const int sz_lbl_w = std::min(px(80.f), std::max(px(54.f), col_avail - px(58.f)));
+        const int sz_cb_w = std::clamp(col_avail - sz_lbl_w - sz_gap, px(54.f), px(110.f));
         place(lbl_lyric_sz_, mx + pad_x, r2_1, sz_lbl_w, combo_h);
         place(lyric_size_, mx + pad_x + sz_lbl_w + sz_gap, r2_1, sz_cb_w, px(200.f));
         place(lbl_focus_sz_, mx + pad_x + half_w, r2_1, sz_lbl_w, combo_h);
@@ -476,6 +483,7 @@ private:
         options.view = static_cast<amber::AmberStartView>(std::clamp<int>(static_cast<int>(SendMessageW(view_, CB_GETCURSEL, 0, 0)), 0, 5));
         options.lyrics = is_checked(chk_lyrics_);
         options.translated_lyrics = is_checked(chk_trans_);
+        options.romaji_lyrics = is_checked(chk_romaji_);
         options.spectrum = is_checked(chk_spectrum_);
         options.waveform = is_checked(chk_waveform_);
         options.reduce_motion = is_checked(chk_reduced_);
@@ -492,6 +500,7 @@ private:
         SendMessageW(view_, CB_SETCURSEL, static_cast<WPARAM>(options.view), 0);
         set_checked(chk_lyrics_, options.lyrics);
         set_checked(chk_trans_, options.translated_lyrics);
+        set_checked(chk_romaji_, options.romaji_lyrics);
         set_checked(chk_spectrum_, options.spectrum);
         set_checked(chk_waveform_, options.waveform);
         set_checked(chk_reduced_, options.reduce_motion);
@@ -574,13 +583,13 @@ private:
     HWND lbl_lyric_sz_ = nullptr, lbl_focus_sz_ = nullptr, lbl_ref_ = nullptr;
     HWND theme_ = nullptr, lang_ = nullptr, view_ = nullptr, order_ = nullptr;
     HWND lyric_size_ = nullptr, focus_lyric_size_ = nullptr, reference_ = nullptr;
-    HWND chk_lyrics_ = nullptr, chk_trans_ = nullptr;
+    HWND chk_lyrics_ = nullptr, chk_trans_ = nullptr, chk_romaji_ = nullptr;
     HWND chk_spectrum_ = nullptr, chk_waveform_ = nullptr, chk_reduced_ = nullptr;
 };
 
 class AmberPreferencesPage : public preferences_page_v3 {
 public:
-    const char* get_name() override { return "Nora"; }
+    const char* get_name() override { return "Shix"; }
     GUID get_guid() override { return kAmberPreferencesGuid; }
     GUID get_parent_guid() override { return preferences_page::guid_display; }
     preferences_page_instance::ptr instantiate(HWND parent, preferences_page_callback::ptr callback) override {

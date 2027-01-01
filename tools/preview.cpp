@@ -60,8 +60,8 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     state.cf.pos = 3.0;
     state.cf.target = 3.0;
     state.playback.elapsed = 59.0;
-    snap("nora-01-coverflow.png", 1440, 900, 96.f);
-    snap("nora-coverflow-dpi125.png", 1920, 1125, 120.f);
+    snap("shix-01-coverflow.png", 1440, 900, 96.f);
+    snap("shix-coverflow-dpi125.png", 1920, 1125, 120.f);
 
     {
         State carousel = state;
@@ -101,12 +101,12 @@ int run_snapshots(const std::filesystem::path& out_dir) {
 
     state.depth = Depth::tracks;
     state.detail_album_index = static_cast<size_t>(state.cf_visual_index());
-    snap("nora-07-coverflow-tracks.png", 1440, 900, 96.f);
-    snap("nora-gallery-tracks-dpi125.png", 1920, 1125, 120.f);
+    snap("shix-07-coverflow-tracks.png", 1440, 900, 96.f);
+    snap("shix-gallery-tracks-dpi125.png", 1920, 1125, 120.f);
     const auto bilingual_lyrics = state.lyrics;
     for (auto& line : state.lyrics) line.trans.clear();
     ++state.lyrics_revision;
-    snap("nora-lyrics-single.png", 1440, 900, 96.f);
+    snap("shix-lyrics-single.png", 1440, 900, 96.f);
     state.lyrics = bilingual_lyrics;
     ++state.lyrics_revision;
     state.depth = Depth::albums;
@@ -114,8 +114,8 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     // 2. Pure Album Wall (matches sc15-02-album-wall.png)
     state.album_mode = AlbumMode::grid;
     state.playback.elapsed = 60.0;
-    snap("nora-02-album-wall.png", 1440, 900, 96.f);
-    snap("nora-wall-dpi125.png", 1920, 1125, 120.f);
+    snap("shix-02-album-wall.png", 1440, 900, 96.f);
+    snap("shix-wall-dpi125.png", 1920, 1125, 120.f);
 
     // 3. Open Editorial Album Detail - Velvet Afterhours playing (matches sc15-03-detail-editorial.png)
     state.depth = Depth::tracks;
@@ -129,7 +129,7 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     state.focus_index = 3;
     state.tonearm_angle = 15.f;
     state.vinyl_angle = 18.f;
-    snap("nora-03-detail-editorial.png", 1440, 900, 96.f);
+    snap("shix-03-detail-editorial.png", 1440, 900, 96.f);
     state.focus_track(-1);
 
     // 4. Queue Popover - Midnight Shibuya playing (matches sc15-04-queue-popover.png)
@@ -139,7 +139,7 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     state.status_notice_timer = 0.0;
     state.queue_open = true;
     state.tonearm_angle = 15.f;
-    snap("nora-04-queue-popover.png", 1440, 900, 96.f);
+    snap("shix-04-queue-popover.png", 1440, 900, 96.f);
 
     // 5. Bilingual Optical-Depth Immersive Lyrics (matches sc15-05-immersive-lyrics.png)
     state.queue_open = false;
@@ -147,12 +147,12 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     state.lyrics_progress = 1.f;
     state.amber_focus_lyrics = true;
     state.playback.elapsed = 12.0;
-    snap("nora-05-immersive-lyrics.png", 1440, 900, 96.f);
-    snap("nora-lyrics-compact.png", 640, 480, 96.f);
+    snap("shix-05-immersive-lyrics.png", 1440, 900, 96.f);
+    snap("shix-lyrics-compact.png", 640, 480, 96.f);
     const auto preview_lyrics = state.lyrics;
     state.lyrics.clear();
     ++state.lyrics_revision;
-    snap("nora-lyrics-search.png", 1000, 700, 96.f);
+    snap("shix-lyrics-search.png", 1000, 700, 96.f);
     state.lyrics = preview_lyrics;
     ++state.lyrics_revision;
 
@@ -164,7 +164,7 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     state.artifact_mode = ArtifactMode::sleeve;
     state.sleeve_progress = 1.f;
     state.vol_open = true;
-    snap("nora-06-detail-sleeve-vol.png", 1440, 900, 96.f);
+    snap("shix-06-detail-sleeve-vol.png", 1440, 900, 96.f);
 
     // 7. Responsive & High-DPI viewports
     state.vol_open = false;
@@ -172,48 +172,48 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     state.album_mode = AlbumMode::coverflow;
     state.cf.pos = 3.0;
     state.cf.target = 3.0;
-    snap("nora-1600x1000.png", 1600, 1000, 96.f);
-    snap("nora-1000x700.png", 1000, 700, 96.f);
-    snap("nora-640x480.png", 640, 480, 96.f);
+    snap("shix-1600x1000.png", 1600, 1000, 96.f);
+    snap("shix-1000x700.png", 1000, 700, 96.f);
+    snap("shix-640x480.png", 640, 480, 96.f);
     state.hover_command = Command::seek_ratio;
     state.scrub_hover_ratio = .45f;
-    snap("nora-dock-seek.png", 1440, 900, 96.f);
+    snap("shix-dock-seek.png", 1440, 900, 96.f);
     state.hover_command = Command::none;
     state.scrub_hover_ratio = -1.f;
     state.vol_open = true;
-    snap("nora-dock-volume.png", 640, 480, 96.f);
+    snap("shix-dock-volume.png", 640, 480, 96.f);
     state.vol_open = false;
-    snap("nora-360x700.png", 360, 700, 96.f);
+    snap("shix-360x700.png", 360, 700, 96.f);
     state.drawer_open = true;
-    snap("nora-360-library.png", 360, 700, 96.f);
+    snap("shix-360-library.png", 360, 700, 96.f);
     state.drawer_open = false;
     state.depth = Depth::tracks;
     state.detail_album_index = static_cast<size_t>(state.cf_visual_index());
-    snap("nora-compact-tracks.png", 640, 480, 96.f);
+    snap("shix-compact-tracks.png", 640, 480, 96.f);
     state.depth = Depth::albums;
-    snap("nora-1440x900-dpi150.png", 2160, 1350, 144.f);
+    snap("shix-1440x900-dpi150.png", 2160, 1350, 144.f);
 
     // 8. Dual-theme showcases (Graphite Silver Dark & Silver Fog Light)
     state.theme = ThemeId::graphite_silver;
     state.depth = Depth::albums;
     state.album_mode = AlbumMode::list;
     state.list_scroll = 0.f;
-    snap("nora-08-list-mode.png", 1440, 900, 96.f);
+    snap("shix-08-list-mode.png", 1440, 900, 96.f);
 
     state.album_mode = AlbumMode::coverflow;
     state.cf.pos = 3.0;
     state.cf.target = 3.0;
-    snap("nora-theme-graphite.png", 1440, 900, 96.f);
+    snap("shix-theme-graphite.png", 1440, 900, 96.f);
 
     state.theme = ThemeId::silver_fog;
-    snap("nora-theme-silver.png", 1440, 900, 96.f);
+    snap("shix-theme-silver.png", 1440, 900, 96.f);
 
     state.album_mode = AlbumMode::grid;
-    snap("nora-theme-silver-wall.png", 1440, 900, 96.f);
+    snap("shix-theme-silver-wall.png", 1440, 900, 96.f);
 
     state.album_mode = AlbumMode::list;
     state.list_scroll = 0.f;
-    snap("nora-theme-silver-list.png", 1440, 900, 96.f);
+    snap("shix-theme-silver-list.png", 1440, 900, 96.f);
 
     state.depth = Depth::tracks;
     state.detail_album_index = 2;
@@ -222,26 +222,26 @@ int run_snapshots(const std::filesystem::path& out_dir) {
     host->execute(Command::track_play, 0, 0.f, state, nullptr, POINT{0, 0});
     state.select_track_row(1, false, false);
     state.select_track_row(3, true, false);
-    snap("nora-theme-silver-detail.png", 1440, 900, 96.f);
+    snap("shix-theme-silver-detail.png", 1440, 900, 96.f);
     state.focus_track(-1);
 
     state.lyrics_open = true;
     state.lyrics_progress = 1.f;
     state.amber_focus_lyrics = true;
-    snap("nora-theme-silver-lyrics.png", 1440, 900, 96.f);
+    snap("shix-theme-silver-lyrics.png", 1440, 900, 96.f);
 
     state.theme = ThemeId::graphite_silver;
-    snap("nora-compact-lyrics.png", 640, 480, 96.f);
+    snap("shix-compact-lyrics.png", 640, 480, 96.f);
     state.amber_focus_lyrics = false;
     state.lyrics_open = false;
     state.lyrics_progress = 0.f;
-    snap("nora-compact-detail.png", 640, 480, 96.f);
-    snap("nora-320-detail.png", 320, 600, 96.f);
-    snap("nora-320-short.png", 320, 300, 96.f);
+    snap("shix-compact-detail.png", 640, 480, 96.f);
+    snap("shix-320-detail.png", 320, 600, 96.f);
+    snap("shix-320-short.png", 320, 300, 96.f);
     {
         const auto title = state.albums[state.detail_album_index].title;
         state.albums[state.detail_album_index].title = L"夜行列车驶过城市边缘的录音精选";
-        snap("nora-long-title.png", 640, 480, 96.f);
+        snap("shix-long-title.png", 640, 480, 96.f);
         state.albums[state.detail_album_index].title = title;
     }
     state.queue_open = true;
@@ -253,13 +253,13 @@ int run_snapshots(const std::filesystem::path& out_dir) {
         }
     }
     state.queue_scroll = 6.f * 52.f;
-    snap("nora-compact-queue.png", 640, 480, 96.f);
+    snap("shix-compact-queue.png", 640, 480, 96.f);
     state.queue_open = false;
     state.depth = Depth::albums;
     state.album_mode = AlbumMode::grid;
     state.albums.resize(36, state.albums.front());
     state.grid_scroll = 3.f * amber_overview_row_height(compute_amber_layout(1000.f, 700.f, state));
-    snap("nora-scrolled-overview.png", 1000, 700, 96.f);
+    snap("shix-scrolled-overview.png", 1000, 700, 96.f);
 
     // 9. First-run / empty library showcase (Light Wall, Dark Wall, Light CoverFlow)
     {
@@ -284,12 +284,12 @@ int run_snapshots(const std::filesystem::path& out_dir) {
             perf << "  \"" << name << "\": {\"width\": " << w << ", \"height\": " << h
                  << ", \"dpi\": 96, \"frame_ms\": " << ms << "}" << (last ? "\n" : ",\n");
         };
-        empty_snap("nora-empty-light.png", 1440, 900);
+        empty_snap("shix-empty-light.png", 1440, 900);
         empty_state.album_mode = AlbumMode::coverflow;
-        empty_snap("nora-empty-coverflow.png", 1440, 900);
+        empty_snap("shix-empty-coverflow.png", 1440, 900);
         empty_state.album_mode = AlbumMode::grid;
         empty_state.theme = ThemeId::graphite_silver;
-        empty_snap("nora-empty-dark.png", 1440, 900, true);
+        empty_snap("shix-empty-dark.png", 1440, 900, true);
     }
 
     perf << "}\n";

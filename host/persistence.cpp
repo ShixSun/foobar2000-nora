@@ -35,7 +35,7 @@ AlbumMode g_album_mode = AlbumMode::grid;
 ArtifactMode g_artifact_mode = ArtifactMode::vinyl;
 ThemeId g_theme = ThemeId::graphite_silver;
 LayoutDensity g_density = LayoutDensity::comfortable;
-uint8_t g_list_columns = kListColAll;
+uint16_t g_list_columns = kListColDefault;
 int g_lyric_font_size = 38;
 int g_focus_lyric_font_size = 38;
 std::string g_lyric_font_family;
@@ -466,7 +466,7 @@ struct PreferenceSnapshot {
     ArtifactMode artifact_mode = ArtifactMode::vinyl;
     ThemeId theme = ThemeId::graphite_silver;
     LayoutDensity density = LayoutDensity::comfortable;
-    uint8_t list_columns = kListColAll;
+    uint16_t list_columns = kListColDefault;
     int lyric_font_size = 38;
     int focus_lyric_font_size = 38;
     std::string lyric_font_family;
@@ -793,17 +793,18 @@ AmberOptions read_amber_options() {
     const auto store = fb2k::configStore::tryGet();
     if (!store.is_valid()) return options;
     options.theme = static_cast<AmberTheme>(std::clamp<int>(
-        static_cast<int>(store->getConfigInt("nora.appearance", static_cast<int>(AmberTheme::system))), 0, 3));
+        static_cast<int>(store->getConfigInt("shix.appearance", static_cast<int>(AmberTheme::system))), 0, 3));
     options.view = static_cast<AmberStartView>(std::clamp<int>(
-        static_cast<int>(store->getConfigInt("nora.startView", 0)), 0, 5));
+        static_cast<int>(store->getConfigInt("shix.startView", 0)), 0, 5));
     options.language = static_cast<UiLanguage>(std::clamp<int>(
-        static_cast<int>(store->getConfigInt("nora.language", 0)), 0, 2));
-    options.lyrics = store->getConfigBool("nora.lyrics", true);
-    options.translated_lyrics = store->getConfigBool("nora.translatedLyrics", true);
-    options.spectrum = store->getConfigBool("nora.spectrum", true);
-    options.waveform = store->getConfigBool("nora.waveform", true);
-    options.reduce_motion = store->getConfigBool("nora.reduceMotion", false);
-    options.vu_reference = std::clamp<int>(static_cast<int>(store->getConfigInt("nora.vuReference", -12)), -24, -6);
+        static_cast<int>(store->getConfigInt("shix.language", 0)), 0, 2));
+    options.lyrics = store->getConfigBool("shix.lyrics", true);
+    options.translated_lyrics = store->getConfigBool("shix.translatedLyrics", true);
+    options.romaji_lyrics = store->getConfigBool("shix.romajiLyrics", true);
+    options.spectrum = store->getConfigBool("shix.spectrum", true);
+    options.waveform = store->getConfigBool("shix.waveform", true);
+    options.reduce_motion = store->getConfigBool("shix.reduceMotion", false);
+    options.vu_reference = std::clamp<int>(static_cast<int>(store->getConfigInt("shix.vuReference", -12)), -24, -6);
     return options;
 }
 
@@ -817,7 +818,7 @@ bool parse_snapshot(std::string_view data, PreferenceSnapshot& snapshot) {
     if (data.starts_with("\xEF\xBB\xBF")) data.remove_prefix(3);
     size_t i = 0;
     int album_mode = 1, artifact_mode = 0, theme = static_cast<int>(ThemeId::graphite_silver), density = 0;
-    int list_columns = static_cast<int>(kListColAll);
+    int list_columns = static_cast<int>(kListColDefault);
     const bool valid = read_object(data, i, [&](const std::string& key) {
         if (key == "sidebar_collapsed") return parse_json_bool(data, i, snapshot.sidebar_collapsed);
         if (key == "lyrics_visible") return parse_json_bool(data, i, snapshot.lyrics_visible);
@@ -916,7 +917,7 @@ bool parse_snapshot(std::string_view data, PreferenceSnapshot& snapshot) {
     snapshot.artifact_mode = artifact_mode == 1 ? ArtifactMode::sleeve : ArtifactMode::vinyl;
     snapshot.theme = normalize_theme_id(theme);
     snapshot.density = density == 1 ? LayoutDensity::compact : LayoutDensity::comfortable;
-    snapshot.list_columns = static_cast<uint8_t>(list_columns & kListColAll);
+    snapshot.list_columns = static_cast<uint16_t>(list_columns & kListColAll);
     snapshot.lyric_font_size = std::clamp(snapshot.lyric_font_size, 22, 52);
     snapshot.focus_lyric_font_size = std::clamp(snapshot.focus_lyric_font_size, 24, 60);
     return true;
@@ -978,7 +979,7 @@ std::filesystem::path profile_dir() {
     }
     pfc::string8 local;
     if (!filesystem::g_get_native_path(core_api::get_profile_path(), local)) return {};
-    auto resolved = std::filesystem::path(reinterpret_cast<const char8_t*>(local.c_str())) / "nora-native";
+    auto resolved = std::filesystem::path(reinterpret_cast<const char8_t*>(local.c_str())) / "shix-native";
     std::lock_guard lock(dir_mutex);
     if (cached_dir.empty()) cached_dir = resolved;
     return cached_dir;
@@ -1004,11 +1005,11 @@ void load(State& state, bool apply_layout) {
         int persisted_focus_font = g_focus_lyric_font_size;
         std::string persisted_family = g_lyric_font_family;
         if (auto store = fb2k::configStore::tryGet(); store.is_valid()) {
-            const int stored = static_cast<int>(store->getConfigInt("nora.lyricFontSize", persisted_font));
+            const int stored = static_cast<int>(store->getConfigInt("shix.lyricFontSize", persisted_font));
             if (stored >= 22 && stored <= 52) persisted_font = stored;
-            const int stored_focus = static_cast<int>(store->getConfigInt("nora.focusLyricFontSize", persisted_focus_font));
+            const int stored_focus = static_cast<int>(store->getConfigInt("shix.focusLyricFontSize", persisted_focus_font));
             if (stored_focus >= 24 && stored_focus <= 60) persisted_focus_font = stored_focus;
-            auto stored_fam = store->getConfigString("nora.lyricFontFamily", persisted_family.c_str());
+            auto stored_fam = store->getConfigString("shix.lyricFontFamily", persisted_family.c_str());
             if (stored_fam.is_valid()) persisted_family = stored_fam->c_str();
         }
         g_lyric_font_size = std::clamp(persisted_font, 22, 52);
@@ -1027,12 +1028,14 @@ void load(State& state, bool apply_layout) {
     if (!(mask & 2u)) state.amber_options.view = defaults.view;
     if (!(mask & 4u)) state.amber_options.lyrics = defaults.lyrics;
     if (!(mask & 8u)) state.amber_options.translated_lyrics = defaults.translated_lyrics;
+    if (!(mask & 512u)) state.amber_options.romaji_lyrics = defaults.romaji_lyrics;
     if (!(mask & 16u)) state.amber_options.spectrum = defaults.spectrum;
     if (!(mask & 32u)) state.amber_options.waveform = defaults.waveform;
     if (!(mask & 64u)) state.amber_options.reduce_motion = defaults.reduce_motion;
     if (!(mask & 128u)) state.amber_options.vu_reference = defaults.vu_reference;
     if (!(mask & 256u)) state.amber_options.language = defaults.language;
     state.show_lyric_trans = state.amber_options.translated_lyrics;
+    state.show_lyric_romaji = state.amber_options.romaji_lyrics;
     state.reduced_motion = state.system_reduced_motion || state.amber_options.reduce_motion;
     state.invalidate_favorites();
 }
@@ -1131,15 +1134,16 @@ void set_amber_options(const AmberOptions& options) {
     const auto store = fb2k::configStore::tryGet();
     if (store.is_valid()) {
         auto transaction = store->acquireTransactionScope();
-        store->setConfigInt("nora.appearance", std::clamp<int>(static_cast<int>(options.theme), 0, 3));
-        store->setConfigInt("nora.startView", std::clamp<int>(static_cast<int>(options.view), 0, 5));
-        store->setConfigInt("nora.language", std::clamp<int>(static_cast<int>(options.language), 0, 2));
-        store->setConfigBool("nora.lyrics", options.lyrics);
-        store->setConfigBool("nora.translatedLyrics", options.translated_lyrics);
-        store->setConfigBool("nora.spectrum", options.spectrum);
-        store->setConfigBool("nora.waveform", options.waveform);
-        store->setConfigBool("nora.reduceMotion", options.reduce_motion);
-        store->setConfigInt("nora.vuReference", std::clamp(options.vu_reference, -24, -6));
+        store->setConfigInt("shix.appearance", std::clamp<int>(static_cast<int>(options.theme), 0, 3));
+        store->setConfigInt("shix.startView", std::clamp<int>(static_cast<int>(options.view), 0, 5));
+        store->setConfigInt("shix.language", std::clamp<int>(static_cast<int>(options.language), 0, 2));
+        store->setConfigBool("shix.lyrics", options.lyrics);
+        store->setConfigBool("shix.translatedLyrics", options.translated_lyrics);
+        store->setConfigBool("shix.romajiLyrics", options.romaji_lyrics);
+        store->setConfigBool("shix.spectrum", options.spectrum);
+        store->setConfigBool("shix.waveform", options.waveform);
+        store->setConfigBool("shix.reduceMotion", options.reduce_motion);
+        store->setConfigInt("shix.vuReference", std::clamp(options.vu_reference, -24, -6));
     }
     sync_host_dark_mode(options.theme);
     g_revision.fetch_add(1, std::memory_order_relaxed);
@@ -1150,7 +1154,7 @@ int lyric_font_size() {
     std::lock_guard lock(g_mutex);
     ensure_loaded_locked();
     if (const auto store = fb2k::configStore::tryGet(); store.is_valid()) {
-        const int v = static_cast<int>(store->getConfigInt("nora.lyricFontSize", g_lyric_font_size));
+        const int v = static_cast<int>(store->getConfigInt("shix.lyricFontSize", g_lyric_font_size));
         return std::clamp(v, 22, 52);
     }
     return std::clamp(g_lyric_font_size, 22, 52);
@@ -1167,7 +1171,7 @@ void set_lyric_font_size(int size) {
     }
     writer().enqueue(std::move(snap));
     if (const auto store = fb2k::configStore::tryGet(); store.is_valid()) {
-        store->setConfigInt("nora.lyricFontSize", clamped);
+        store->setConfigInt("shix.lyricFontSize", clamped);
     }
     g_revision.fetch_add(1, std::memory_order_relaxed);
     broadcast_options_changed();
@@ -1177,7 +1181,7 @@ int focus_lyric_font_size() {
     std::lock_guard lock(g_mutex);
     ensure_loaded_locked();
     if (const auto store = fb2k::configStore::tryGet(); store.is_valid()) {
-        const int v = static_cast<int>(store->getConfigInt("nora.focusLyricFontSize", g_focus_lyric_font_size));
+        const int v = static_cast<int>(store->getConfigInt("shix.focusLyricFontSize", g_focus_lyric_font_size));
         return std::clamp(v, 24, 60);
     }
     return std::clamp(g_focus_lyric_font_size, 24, 60);
@@ -1194,7 +1198,7 @@ void set_focus_lyric_font_size(int size) {
     }
     writer().enqueue(std::move(snap));
     if (const auto store = fb2k::configStore::tryGet(); store.is_valid()) {
-        store->setConfigInt("nora.focusLyricFontSize", clamped);
+        store->setConfigInt("shix.focusLyricFontSize", clamped);
     }
     g_revision.fetch_add(1, std::memory_order_relaxed);
     broadcast_options_changed();
@@ -1207,6 +1211,7 @@ void save(const State& state) {
     const int saved_focus_sz = std::clamp(static_cast<int>(std::lround(state.focus_lyric_font_size)), 24, 60);
     const std::string saved_family = wide_to_utf8_pref(state.lyric_font_family);
     const bool saved_trans = state.show_lyric_trans;
+    const bool saved_romaji = state.show_lyric_romaji;
     PreferenceSnapshot snap;
     {
         std::lock_guard lock(g_mutex);
@@ -1218,7 +1223,7 @@ void save(const State& state) {
         g_artifact_mode = state.artifact_mode;
         g_theme = state.theme;
         g_density = state.density;
-        g_list_columns = static_cast<uint8_t>(state.list_columns & kListColAll);
+        g_list_columns = static_cast<uint16_t>(state.list_columns & kListColAll);
         g_lyric_font_size = saved_lyric_sz;
         g_focus_lyric_font_size = saved_focus_sz;
         g_lyric_font_family = saved_family;
@@ -1228,15 +1233,16 @@ void save(const State& state) {
     bool appearance_changed = false;
     bool shared_changed = false;
     if (auto store = fb2k::configStore::tryGet(); store.is_valid()) {
-        const int prev_lyric_sz = static_cast<int>(store->getConfigInt("nora.lyricFontSize", 38));
-        const int prev_focus_sz = static_cast<int>(store->getConfigInt("nora.focusLyricFontSize", 38));
-        const auto stored_fam = store->getConfigString("nora.lyricFontFamily", "");
+        const int prev_lyric_sz = static_cast<int>(store->getConfigInt("shix.lyricFontSize", 38));
+        const int prev_focus_sz = static_cast<int>(store->getConfigInt("shix.focusLyricFontSize", 38));
+        const auto stored_fam = store->getConfigString("shix.lyricFontFamily", "");
         const std::string prev_family = (stored_fam.is_valid() && stored_fam->c_str()) ? stored_fam->c_str() : "";
-        const bool prev_trans = store->getConfigBool("nora.translatedLyrics", true);
+        const bool prev_trans = store->getConfigBool("shix.translatedLyrics", true);
+        const bool prev_romaji = store->getConfigBool("shix.romajiLyrics", true);
         int target_appearance = 0;
         if (theme_local) {
             target_appearance = std::clamp<int>(static_cast<int>(theme_mode), 0, 3);
-            const int prev_appearance = static_cast<int>(store->getConfigInt("nora.appearance", static_cast<int>(AmberTheme::system)));
+            const int prev_appearance = static_cast<int>(store->getConfigInt("shix.appearance", static_cast<int>(AmberTheme::system)));
             appearance_changed = (prev_appearance != target_appearance);
         }
         shared_changed = appearance_changed || prev_lyric_sz != saved_lyric_sz ||
@@ -1244,11 +1250,12 @@ void save(const State& state) {
                          prev_trans != saved_trans;
         if (shared_changed) {
             auto transaction = store->acquireTransactionScope();
-            if (appearance_changed) store->setConfigInt("nora.appearance", target_appearance);
-            if (prev_lyric_sz != saved_lyric_sz) store->setConfigInt("nora.lyricFontSize", saved_lyric_sz);
-            if (prev_focus_sz != saved_focus_sz) store->setConfigInt("nora.focusLyricFontSize", saved_focus_sz);
-            if (prev_family != saved_family) store->setConfigString("nora.lyricFontFamily", saved_family.c_str());
-            if (prev_trans != saved_trans) store->setConfigBool("nora.translatedLyrics", saved_trans);
+            if (appearance_changed) store->setConfigInt("shix.appearance", target_appearance);
+            if (prev_lyric_sz != saved_lyric_sz) store->setConfigInt("shix.lyricFontSize", saved_lyric_sz);
+            if (prev_focus_sz != saved_focus_sz) store->setConfigInt("shix.focusLyricFontSize", saved_focus_sz);
+            if (prev_family != saved_family) store->setConfigString("shix.lyricFontFamily", saved_family.c_str());
+            if (prev_trans != saved_trans) store->setConfigBool("shix.translatedLyrics", saved_trans);
+            if (prev_romaji != saved_romaji) store->setConfigBool("shix.romajiLyrics", saved_romaji);
         }
     }
     if (theme_local && appearance_changed) {
@@ -1847,7 +1854,7 @@ void prune_disk_caches(const std::atomic<bool>* cancel) {
 FloatingWindowBounds load_floating_bounds() {
     FloatingWindowBounds bounds;
     if (auto store = fb2k::configStore::tryGet(); store.is_valid()) {
-        const auto raw = store->getConfigString("nora.floatingBounds");
+        const auto raw = store->getConfigString("shix.floatingBounds");
         if (raw.is_valid() && raw->length() > 0) {
             int x = 0, y = 0, w = 0, h = 0;
             if (sscanf(raw->c_str(), "%d,%d,%d,%d", &x, &y, &w, &h) == 4 && w >= 320 && h >= 280 && w <= 16384 && h <= 16384) {
@@ -1855,7 +1862,7 @@ FloatingWindowBounds load_floating_bounds() {
                 bounds.y = y;
                 bounds.w = w;
                 bounds.h = h;
-                bounds.maximized = store->getConfigBool("nora.floatingMaximized", false);
+                bounds.maximized = store->getConfigBool("shix.floatingMaximized", false);
                 bounds.valid = true;
             }
         }
@@ -1868,8 +1875,8 @@ void save_floating_bounds(const FloatingWindowBounds& bounds) {
     if (auto store = fb2k::configStore::tryGet(); store.is_valid()) {
         char buf[64]{};
         snprintf(buf, sizeof(buf), "%d,%d,%d,%d", bounds.x, bounds.y, bounds.w, bounds.h);
-        store->setConfigString("nora.floatingBounds", buf);
-        store->setConfigBool("nora.floatingMaximized", bounds.maximized);
+        store->setConfigString("shix.floatingBounds", buf);
+        store->setConfigBool("shix.floatingMaximized", bounds.maximized);
     }
 }
 
