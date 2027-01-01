@@ -47,39 +47,13 @@ foobar2000 界面组件，提供专辑流、专辑墙、沉浸歌词与实时音
 
 ### 独立组件包
 
-适合已安装 **foobar2000 2.0+（64 位 x64）**、希望在不改动现有曲库与插件环境的前提下接入 Nora 的用户。
-
-#### 1. 安装或更新组件
-
-1. 点击下载 [Nora-for-foobar2000-1.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component)。
-2. 任选以下一种方式安装
-   - 直接双击 `.fb2k-component` 文件，在 foobar2000 弹窗中确认安装并重启
-   - 或打开 `File > Preferences > Components`，点击 `Install...`（也可直接将文件拖入组件列表），选择组件包后点击 `Apply` 并重启 foobar2000
-3. 后续升级直接覆盖安装新版本即可，外观设置、我喜欢列表与单曲歌词偏移会自动保留。
-
-#### 2. 在界面中启用 Nora
-
-根据你当前使用的界面模块任选一种方式
-
-- **独立窗口（最快捷，不改动现有布局）**
-  - 点击顶部菜单 `View > Nora` 即可打开独立窗口，窗口大小与位置会自动记忆。
-- **Default UI（foobar2000 默认界面）**
-  1. 点击顶部菜单 `View > Layout > Enable layout editing mode` 开启布局编辑模式。
-  2. 右键点击主区域，选择 `Replace UI Element...`（或先新建分栏容器）。
-  3. 在 `Utility` 分类下选择 `Nora` 并点击 `OK`。
-  4. 再次点击 `View > Layout > Enable layout editing mode` 关闭编辑模式以锁定布局。
-- **Columns UI（推荐，可实现截图中的无缝整窗效果）**
-  1. 确认已安装 64 位 `foo_ui_columns`，并在 `Preferences > Display > User interface module` 中切换为 `Columns UI`。
-  2. 打开 `Preferences > Display > Columns UI > Layout`。
-  3. 点击 `New` 新建一套干净预设（或清空当前根节点下的旧面板），右键根节点选择 `Insert panel > Panels > Nora`，点击 `Apply` 生效。
-  4. 如需隐藏外部原生边框以获得整窗观感，可在 `Preferences > Display > Columns UI > Main window` 中取消勾选 `Show toolbars` 与 `Show status bar`（隐藏后仍可随时按 `Ctrl+P` 或点击 Nora 左下角齿轮按钮打开设置）。
-
-#### 3. 常用设置与操作
-
-- **面板设置** — 点击左下角齿轮图标或打开 `Preferences > Display > Nora`，可实时切换外观（跟随系统 / 浅色 / 深色 / 跟随宿主）、界面语言、启动视图（专辑流 / 专辑墙 / 列表 / 曲目明细 / 专注歌词）、歌词、频谱、波形与 VU 基准电平。
-- **导入音乐** — 将音乐文件或文件夹直接拖入主区域，或精准拖放到左侧歌单栏的任意目标播放列表；也可点击顶栏 `+` 按钮添加。
-- **自定义列表列** — 在列表模式下右键点击表头栏（或点击顶栏排序按钮菜单中的 `显示列`），即可自由勾选 `专辑`、`格式`、`喜爱`、`时长`、`年份`。
-- **歌词来源** — 内置本地 `.lrc`、内嵌标签与在线歌词检索；若同时安装了 `foo_uie_eslyric`，Nora 会自动联动读取其同步歌词。
+1. 下载 [Nora-for-foobar2000-1.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component)（需 64 位 foobar2000 2.0+）。
+2. 双击安装，或在 `File > Preferences > Components` 拖入组件包后点击 `Apply` 重启（升级直接覆盖安装，配置自动保留）。
+3. 任选一种方式打开
+   - **独立窗口** — `View > Nora`
+   - **Default UI** — `View > Layout > Enable layout editing mode`，右键主区域选 `Replace UI Element... > Utility > Nora`，再关闭编辑模式
+   - **Columns UI（推荐整窗）** — `Preferences > Display > Columns UI > Layout`，清空或新建布局后右键根节点选 `Insert panel > Panels > Nora` 并 `Apply`；如需无边框整窗，在 `Columns UI > Main window` 取消勾选 `Show toolbars` 与 `Show status bar`（按 `Ctrl+P` 或点左下角齿轮可随时打开设置）
+4. 点击左下角齿轮图标或进入 `Preferences > Display > Nora` 调整外观、语言、启动视图、歌词与仪表；列表模式下右键表头可自定义显示列。
 
 ### 便携整合包
 

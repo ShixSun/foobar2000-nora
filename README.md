@@ -47,39 +47,13 @@ English | [简体中文](README.zh-CN.md)
 
 ### Standalone Component
 
-For users who already have **foobar2000 2.0+ (x64)** installed and want to add Nora without replacing their setup.
-
-#### 1. Install or Upgrade
-
-1. Download [Nora-for-foobar2000-1.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component).
-2. Install using either method
-   - Double-click the `.fb2k-component` file directly and confirm in foobar2000
-   - Or open `File > Preferences > Components`, click `Install...` (or drag the file into the list), select the package, click `Apply`, and restart foobar2000
-3. To upgrade later, repeat the same step — existing settings, favorites, and lyric offsets are preserved automatically.
-
-#### 2. Open Nora in Your UI Host
-
-Choose any of the three supported modes
-
-- **Standalone Window (quickest, keeps your current layout intact)**
-  - Click `View > Nora` in the top menu bar. Window size and position are saved automatically.
-- **Default UI (built-in foobar2000 UI)**
-  1. Click `View > Layout > Enable layout editing mode`.
-  2. Right-click the main area and choose `Replace UI Element...` (or add a split container first).
-  3. Select `Nora` under `Utility` and click `OK`.
-  4. Uncheck `View > Layout > Enable layout editing mode` to lock the layout.
-- **Columns UI (recommended for the seamless full-window look)**
-  1. Ensure `foo_ui_columns` (x64) is installed and selected in `Preferences > Display > User interface module`.
-  2. Open `Preferences > Display > Columns UI > Layout`.
-  3. Click `New` to create a clean layout preset (or clear the current root), right-click the root item, choose `Insert panel > Panels > Nora`, and click `Apply`.
-  4. Optional zero-chrome setup — in `Preferences > Display > Columns UI > Main window`, uncheck `Show toolbars` and `Show status bar`. You can still open Preferences anytime via `Ctrl+P` or the gear button in Nora's bottom-left corner.
-
-#### 3. Preferences and Everyday Controls
-
-- **Settings** — Click the bottom-left gear icon or open `Preferences > Display > Nora` to configure appearance (`System`, `Light`, `Dark`, `Follow Host`), language, startup view (`CoverFlow`, `Album Wall`, `List`, `Album`, `Stage Lyrics`), lyrics, spectrum, waveform, and VU reference level.
-- **Import Music** — Drag and drop audio files or folders onto the main view or directly onto any playlist in the left sidebar, or use the top-right `+` button.
-- **Customize List Columns** — In List Mode, right-click the column header bar (or open the top-right sort menu > `Visible Columns`) to toggle `Album`, `Format`, `Favorite`, `Duration`, and `Year`.
-- **Lyrics** — Works out of the box with local `.lrc`, embedded tags, and built-in online search; if `foo_uie_eslyric` is installed, Nora syncs with it automatically.
+1. Download [Nora-for-foobar2000-1.2.0.fb2k-component](https://github.com/ShixSun/foobar2000-nora/releases/download/v1.2.0/Nora-for-foobar2000-1.2.0.fb2k-component) (requires foobar2000 2.0+ x64).
+2. Double-click to install, or drop it into `File > Preferences > Components`, click `Apply`, and restart (upgrades keep existing settings).
+3. Open Nora in any host
+   - **Standalone window** — `View > Nora`
+   - **Default UI** — `View > Layout > Enable layout editing mode`, right-click the main area and select `Replace UI Element... > Utility > Nora`, then turn off editing mode
+   - **Columns UI (recommended)** — `Preferences > Display > Columns UI > Layout`, clear or create a preset, right-click the root and select `Insert panel > Panels > Nora`, then click `Apply`; for a borderless window, uncheck `Show toolbars` and `Show status bar` under `Columns UI > Main window` (`Ctrl+P` or the bottom-left gear opens Preferences anytime)
+4. Click the bottom-left gear icon or open `Preferences > Display > Nora` for theme, language, start view, lyrics, and meters; right-click the List Mode header to toggle columns.
 
 ### Portable Bundle
 
